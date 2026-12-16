@@ -337,6 +337,7 @@ function renderHost() {
     ${HOST.status === 'running' ? `<button class="btn ghost" id="hminus">整備 −1 分鐘</button><button class="btn" id="hplus">整備 +1 分鐘</button>${st.budget ? '<button class="btn ghost" id="hend">調整結束時間</button>' : ''}<button class="btn hot" id="hgo" ${st.next_at ? '' : 'disabled'}>立即開打</button><button class="btn danger" id="hstop">中止賽事</button>` : ''}</div>
     <p style="font-size:18px;margin:10px 0">${HOST.status === 'done' ? `賽事結束，冠軍：<b style="color:var(--or)">${esc(st.names[st.champion] || '')}</b>` : live2 ? `<b style="color:var(--red)">● ${esc(st.phase_text)}</b>，${Math.ceil((st.busyUntil - t) / 1000)} 秒後結束` : cd != null ? `${esc(st.next_label)}：<b style="color:var(--or)">${Math.floor(cd / 60)}:${String(cd % 60).padStart(2, '0')}</b> 後鎖定程式並開打（學生現在可以修改機甲）` : esc(st.phase_text || '')}</p>
     <div class="msg" id="hmsg"></div>
+    ${HOST.status === 'done' && st.placements ? `<p><a class="btn hot" href="/?award=${HOST.id}" target="_blank" style="text-decoration:none;display:inline-block">頒獎典禮（新分頁播放，可以投影）</a></p>` : ''}
     ${HOST.status === 'done' && st.placements ? `<h3>名次</h3><ol>${Object.entries(st.placements).sort((a, b) => a[1] - b[1]).slice(0, 8).map(([id, p]) => `<li value="${p}">${esc(st.names[id])}</li>`).join('')}</ol>` : ''}
     <h3>勝部</h3><div class="lanes">${lane('W')}</div><h3>敗部</h3><div class="lanes">${lane('L')}</div><h3>決賽</h3><div class="lanes">${lane('G')}</div>
     <p class="mute">「觀看」會在新分頁打開 3D 直播房間（同一時間的每一場都可以分別開）。</p></div>`;

@@ -247,9 +247,10 @@ async function afterLogin() {
   if (USER.must_change) return showAuth('setupBox');
   await loadState(); rebuildHero();
   if (USER.role === 'student') { showAuth('enterBox'); $('hello').textContent = `${USER.name}，歡迎回到機甲研究所。`; }
-  if (WATCH) { const [eid, k] = WATCH.split(':'); WATCH = null; await openEvents(+eid); watchMatch(+eid, k); }
+  if (WATCH) { const [eid, k] = WATCH.split(':'); WATCH = null; layer('title', false); await openEvents(+eid); watchMatch(+eid, k); }
+  else if (AWARD) { const eid = +AWARD; AWARD = null; awMark(eid); await startAward(eid); }
 }
-let WATCH = new URLSearchParams(location.search).get('watch');
+let WATCH = new URLSearchParams(location.search).get('watch'), AWARD = new URLSearchParams(location.search).get('award');
 $('setupBox').onsubmit = async e => {
   e.preventDefault();
   if ($('suPw').value !== $('suPw2').value) return showAuth('setupBox', '兩次輸入的新密碼不一樣');
@@ -269,6 +270,7 @@ $('startBtn').onclick = () => { enterHangar(); if (!S.seenHelp) { S.seenHelp = 1
 $('helpBtn').onclick = () => layer('help');
 $('statBtn').onclick = () => $('stats').classList.toggle('open'); $('helpClose').onclick = () => layer('help', false);
 function enterHangar() {
+  if (AW) endAward();
   mode = 'hangar'; hangar.visible = true; arena.visible = false;
   ['title', 'battle', 'cup', 'pvp', 'events', 'paint', 'term', 'tac', 'acct'].forEach(k => layer(k, false)); layer('hangar'); hideBanner(); B = null; leaveLive();
   if (!hangar.children.includes(hero.root)) { hangar.add(hero.root); }
@@ -648,7 +650,7 @@ function drawCup() {
 $('brk').onclick = e => { const b = e.target.closest('.mt'); if (!b) return; const m = CUP.M[+b.dataset.i]; playBattle({ res: m.res, a: m.am, b: m.bm, key: null, ctx: { cup: true, label: m.label } }); };
 
 function showArena() { }
-function closeAll() { ['hangar', 'battle', 'cup', 'pvp', 'events', 'paint', 'term', 'tac', 'acct'].forEach(k => layer(k, false)); hideBanner(); }
+function closeAll() { ['hangar', 'battle', 'cup', 'pvp', 'events', 'paint', 'term', 'tac', 'acct', 'award'].forEach(k => layer(k, false)); hideBanner(); }
 const fmtT = t => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const allS = () => Object.fromEntries(SLOTS.map(s => [s, 'S']));
 
@@ -835,17 +837,18 @@ async function loadEvent(id, quiet) {
   try {
     if (!id) {
       const l = await api('events');
-      if (!l.rows.length) { EV = null; $('evTitle').textContent = '正式賽事'; $('evMsg').textContent = '目前沒有正式賽事。六個模組都完成才能參賽。'; $('evLive').innerHTML = ''; $('evBrk').innerHTML = ''; return; }
+      if (!l.rows.length) { EV = null; $('evAward').hidden = true; $('evTitle').textContent = '正式賽事'; $('evMsg').textContent = '目前沒有正式賽事。六個模組都完成才能參賽。'; $('evLive').innerHTML = ''; $('evBrk').innerHTML = ''; return; }
       id = l.rows[0].id;
     }
     EV = await api('event?id=' + id); renderEvent();
+    if (EV.event.status === 'done' && EV.event.data.placements && mode === 'events' && !awSeen(EV.event.id)) startAward(EV.event.id);
   } catch (e) { if (!quiet) toast(e.message, 4000); }
 }
 const evName = id => (EV && EV.event.data.names && EV.event.data.names[id]) || (id ? '#' + id : '輪空');
 function renderEvMsg() {
   const d = EV.event.data, t = serverNow(), me = USER.id;
   let msg = '';
-  if (EV.event.status === 'done') msg = d.champion ? `賽事結束，冠軍：<b style="color:var(--or)">${esc(evName(d.champion))}</b>` : '賽事結束';
+  if (EV.event.status === 'done') msg = (d.champion ? `賽事結束，冠軍：<b style="color:var(--or)">${esc(evName(d.champion))}</b>` : '賽事結束');
   else if (d.next_at && d.next_at > t) { const s = Math.ceil((d.next_at - t) / 1000); msg = `${esc(d.next_label || '下一輪')}：<b style="color:var(--or)">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b> 後開打，現在可以修改機甲。`; }
   else msg = d.phase_text ? esc(d.phase_text) : '賽事進行中';
   if (d.players && d.players.includes(me) && EV.event.status === 'done' && d.placements && d.placements[me]) msg += `<br><span style="font-size:14px;color:var(--cy)">你的名次：第 ${d.placements[me]} 名（共 ${d.players.length} 位）</span>`;
@@ -853,7 +856,7 @@ function renderEvMsg() {
     const out = (d.out || []).includes(me);
     msg += `<br><span style="font-size:14px;color:${out ? 'var(--mute)' : 'var(--cy)'}">${out ? '你已淘汰，可以繼續觀戰。' : '你在賽程中，加油！'}</span>`;
   } else if (EV.event.status !== 'done') msg += '<br><span style="font-size:14px;color:var(--mute)">你不在這次的參賽名單中。</span>';
-  $('evMsg').innerHTML = msg;
+  $('evMsg').innerHTML = msg; $('evAward').hidden = !(EV.event.status === 'done' && d.placements);
 }
 function renderEvent() {
   const ev = EV.event, d = ev.data, t = serverNow(), me = USER.id;
@@ -872,6 +875,7 @@ function renderEvent() {
   $('evBrk').innerHTML = lane('勝部', ks.filter(k => k[0] === 'W')) + lane('敗部', ks.filter(k => k[0] === 'L')) + lane('決賽', ks.filter(k => k[0] === 'G'));
 }
 $('evBack').onclick = () => enterHangar();
+$('evAward').onclick = () => { if (EV) startAward(EV.event.id); };
 $('events').onclick = e => { const b = e.target.closest('[data-k]'); if (b && EV) watchMatch(EV.event.id, b.dataset.k); };
 async function watchMatch(eid, k) {
   const m0 = EV && EV.matches.find(m => m.mkey === k);
@@ -885,12 +889,238 @@ async function watchMatch(eid, k) {
   } catch (e) { toast(e.message, 4000); }
 }
 
+/* ================= 頒獎典禮 ================= */
+const stage = new THREE.Group(); scene.add(stage); stage.visible = false;
+const PODX = [0, -2.7, 2.7], PODH = [1.2, 0.8, 0.55], MEDAL = [0xffc83a, 0xd6e0ee, 0xdc8442], MEDAL_CSS = ['#ffc83a', '#d6e0ee', '#e0894a'], PLACE_TXT = ['冠軍', '亞軍', '季軍'];
+const AWS = { beams: [], spots: [], names: [], halo: null, pillar: null, screen: null };
+function txtCanvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const beamAlpha = txtCanvas(4, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#fff'); gr.addColorStop(0.7, '#777'); gr.addColorStop(1, '#333'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+{
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 96), new THREE.MeshStandardMaterial({ map: T('g_c.jpg', 1, [10, 10]), normalMap: T('g_n.jpg', 0, [10, 10]), color: 0x2a3038, metalness: 0.9, roughness: 0.32 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; stage.add(floor);
+  [[4.4, 0xffc83a], [6.6, 0x52f6ff], [9.2, 0xff6b4a]].forEach(([r, c]) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 6, 160), glowM(c, 1.8)); m.rotation.x = Math.PI / 2; m.position.y = 0.012; stage.add(m); });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x1c222b, metalness: 0.85, roughness: 0.35 });
+  for (let i = 0; i < 3; i++) {
+    const h = PODH[i], g = new THREE.Group(); g.position.x = PODX[i]; stage.add(g);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, h, 1.8), steel); body.position.y = h / 2; body.castShadow = body.receiveShadow = true; g.add(body);
+    const topM = new THREE.MeshStandardMaterial({ color: MEDAL[i], metalness: 0.9, roughness: 0.3, emissive: MEDAL[i], emissiveIntensity: 0.08 });
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.05, 1.84), topM); cap.position.y = h; cap.receiveShadow = true; g.add(cap);
+    for (const [w, d, x, z] of [[2.16, 0.04, 0, 0.92], [2.16, 0.04, 0, -0.92], [0.04, 1.86, 1.07, 0], [0.04, 1.86, -1.07, 0]]) { const e = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, d), glowM(MEDAL[i], 1.5)); e.position.set(x, h + 0.03, z); g.add(e); }
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.04, h, 0.04), glowM(MEDAL[i], 1.4)); e.position.set(s * 1.05, h / 2, 0.9); g.add(e); }
+    const ph = Math.min(0.9, h * 0.82), num = txtCanvas(512, 256, (c, w, hh) => {
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = MEDAL_CSS[i]; c.shadowBlur = 24; c.fillStyle = MEDAL_CSS[i];
+      c.font = '700 190px "Chakra Petch",sans-serif'; c.fillText(String(i + 1), w * 0.36, hh / 2 + 8);
+      c.font = '900 64px "Noto Sans TC",sans-serif'; c.fillText(PLACE_TXT[i], w * 0.7, hh / 2 + 4);
+    });
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(ph * 2, ph), new THREE.MeshBasicMaterial({ map: num, transparent: true, toneMapped: false })); plate.position.set(0, h / 2, 0.905); g.add(plate);
+  }
+  for (let i = 0; i < 9; i++) { const x = (i - 4) * 2.3, hh = 5 + (4 - Math.abs(i - 4)) * 0.9; const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, hh, 0.1), glowM(i % 2 ? 0x52f6ff : 0xffb020, 1.5)); p.position.set(x, hh / 2, -7 + Math.abs(i - 4) * 0.5); stage.add(p); }
+  AWS.screen = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.5), new THREE.MeshBasicMaterial({ toneMapped: false })); AWS.screen.position.set(0, 7.4, -7.6); stage.add(AWS.screen);
+  [[-7, 10, 3, 0x52f6ff], [-3.5, 11, 4, 0xffb020], [0, 11.5, 4.5, 0xffffff], [3.5, 11, 4, 0xff6b4a], [7, 10, 3, 0x52f6ff]].forEach(([x, y, z, c]) => {
+    const geo = new THREE.CylinderGeometry(0.05, 1.0, 1, 32, 1, true); geo.translate(0, -0.5, 0);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, alphaMap: beamAlpha, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    m.position.set(x, y, z); stage.add(m); AWS.beams.push({ m, o: new THREE.Vector3(x, y, z), cur: new THREE.Vector3(x * 0.3, 0, 0), want: new THREE.Vector3(), op: 0 });
+  });
+  for (let i = 0; i < 3; i++) {
+    const sp = new THREE.SpotLight(0xfff2dc, 0, 22, 0.33, 0.6, 1.2); sp.position.set(PODX[i] * 1.2, 9, 4.5); sp.target.position.set(PODX[i], PODH[i] + 1, 0);
+    if (!i) { sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -0.0001; sp.shadow.normalBias = 0.03; }
+    stage.add(sp, sp.target); AWS.spots.push(sp);
+  }
+  stage.add(new THREE.HemisphereLight(0x8fa8c8, 0x15110c, 0.3));
+  const fr = new THREE.DirectionalLight(0xdfe8ff, 0.35); fr.position.set(0, 4, 12); stage.add(fr);
+  AWS.halo = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.03, 8, 64), glowM(0xffc83a, 3.2)); AWS.halo.visible = false; stage.add(AWS.halo);
+  AWS.pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 14, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc83a, alphaMap: beamAlpha, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  AWS.pillar.position.set(0, 7 + PODH[0], 0); stage.add(AWS.pillar);
+}
+/* 彩帶 */
+const CF_N = 700, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.07, 0.12), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), CF_N);
+conf.instanceMatrix.setUsage(THREE.DynamicDrawUsage); conf.frustumCulled = false; stage.add(conf);
+const CF = Array.from({ length: CF_N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), life: 0 }));
+{ const cols = [0xffc83a, 0x52f6ff, 0xff6b4a, 0xffffff, 0xff8ad8, 0x4dff9a], c = new THREE.Color(); for (let i = 0; i < CF_N; i++) conf.setColorAt(i, c.setHex(cols[i % cols.length])); }
+const cfDummy = new THREE.Object3D();
+function confSpawn(n, f) { let k = 0; for (const c of CF) { if (c.life > 0) continue; f(c); c.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); c.w.set((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12); c.life = 7 + Math.random() * 4; if (++k >= n) break; } }
+const confCannon = (x, dir) => confSpawn(160, c => { c.p.set(x, 0.4, 1.5 + Math.random()); c.v.set(dir * (1.5 + Math.random() * 3.5), 7 + Math.random() * 5, (Math.random() - 0.5) * 3); });
+const confRain = n => confSpawn(n, c => { c.p.set((Math.random() - 0.5) * 16, 9 + Math.random() * 3, (Math.random() - 0.5) * 7 + 0.5); c.v.set((Math.random() - 0.5) * 0.6, -0.8, 0); });
+function tickConf(dt) {
+  CF.forEach((c, i) => {
+    if (c.life > 0) {
+      c.life -= dt;
+      if (c.p.y > 0.03) { c.v.x *= 1 - dt * 1.4; c.v.z *= 1 - dt * 1.4; c.v.y = Math.max(c.v.y - 9 * dt, -1.3); c.p.addScaledVector(c.v, dt); c.p.x += Math.sin(clock * 3 + i) * 0.35 * dt; c.r.x += c.w.x * dt; c.r.y += c.w.y * dt; c.r.z += c.w.z * dt; }
+      else { c.p.y = 0.03; c.r.x = -Math.PI / 2; c.r.y = 0; }
+      cfDummy.position.copy(c.p); cfDummy.rotation.copy(c.r); cfDummy.scale.setScalar(c.life > 0.6 ? 1 : c.life / 0.6);
+    } else cfDummy.scale.setScalar(0);
+    cfDummy.updateMatrix(); conf.setMatrixAt(i, cfDummy.matrix);
+  });
+  conf.instanceMatrix.needsUpdate = true;
+}
+/* 音效（合成，不用音檔） */
+let AC = null, NOISE = null;
+const sndOn = () => { try { return localStorage.getItem('pml.snd') !== '0'; } catch (e) { return true; } };
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC.state === 'suspended') AC.resume().catch(() => {});
+  if (!NOISE) { NOISE = AC.createBuffer(1, AC.sampleRate * 3, AC.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  return AC;
+}
+function sfx(kind) {
+  if (!sndOn() || (AW && AW.silent)) return; const a = audio(); if (!a || a.state !== 'running') return;
+  const t = a.currentTime, out = a.createGain(); out.gain.value = 0.45; out.connect(a.destination);
+  const noise = (dur, type, f, q) => { const s = a.createBufferSource(); s.buffer = NOISE; const fl = a.createBiquadFilter(); fl.type = type; fl.frequency.value = f; if (q) fl.Q.value = q; const g = a.createGain(); s.connect(fl).connect(g).connect(out); s.start(t, Math.random(), dur); return { g, fl }; };
+  const tone = (f, at, dur, type = 'triangle', v = 0.25) => { const o = a.createOscillator(); o.type = type; o.frequency.value = f; const g = a.createGain(); g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(v, t + at + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + at + dur); const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; o.connect(lp).connect(g).connect(out); o.start(t + at); o.stop(t + at + dur + 0.05); };
+  if (kind === 'whoosh') { const n = noise(1.2, 'bandpass', 500, 1.2); n.fl.frequency.exponentialRampToValueAtTime(2600, t + 0.9); n.g.gain.setValueAtTime(0, t); n.g.gain.linearRampToValueAtTime(0.5, t + 0.6); n.g.gain.linearRampToValueAtTime(0, t + 1.2); }
+  if (kind === 'thud') { const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.4); g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5); o.connect(g).connect(out); o.start(t); o.stop(t + 0.55); const n = noise(0.3, 'lowpass', 900); n.g.gain.setValueAtTime(0.6, t); n.g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); }
+  if (kind === 'chime') { tone(784, 0.05, 1.1); tone(1175, 0.2, 1.4); }
+  if (kind === 'roll') { const n = noise(2.6, 'bandpass', 1500, 0.8); for (let i = 0; i < 46; i++) { const k = i / 46, at = t + i * 0.055; n.g.gain.setValueAtTime(0.05 + k * 0.5, at); n.g.gain.exponentialRampToValueAtTime(0.02, at + 0.045); } n.g.gain.setValueAtTime(0, t + 2.6); }
+  if (kind === 'fanfare') {
+    const n = noise(2.4, 'highpass', 3500); n.g.gain.setValueAtTime(0.7, t); n.g.gain.exponentialRampToValueAtTime(0.001, t + 2.4);
+    [[523.25, 0], [659.25, 0.13], [783.99, 0.26]].forEach(([f, at]) => tone(f, at, 0.3, 'sawtooth', 0.14));
+    [523.25, 659.25, 783.99, 1046.5].forEach(f => tone(f, 0.42, 2.2, 'sawtooth', 0.09));
+    [261.63, 130.81].forEach(f => tone(f, 0.42, 2.4, 'triangle', 0.22));
+  }
+}
+/* 時間軸（秒） */
+const AT = { title: 0.5, p3: 3.4, p2: 8.4, roll: 13.4, p1: 16.2, final: 22.5, end: 24.5 }, DROP = 1.4;
+let AW = null;
+function nameSprite(i, name) {
+  const t = txtCanvas(1024, 256, (g, w, h) => {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(6,10,16,0)'); gr.addColorStop(0.2, 'rgba(6,10,16,.78)'); gr.addColorStop(0.8, 'rgba(6,10,16,.78)'); gr.addColorStop(1, 'rgba(6,10,16,0)');
+    g.fillStyle = gr; g.fillRect(0, 40, w, 190); g.fillStyle = MEDAL_CSS[i]; g.fillRect(170, 40, w - 340, 4); g.fillRect(170, 226, w - 340, 4);
+    g.font = '900 46px "Noto Sans TC",sans-serif'; g.fillText(PLACE_TXT[i], w / 2, 82);
+    g.shadowColor = MEDAL_CSS[i]; g.shadowBlur = 18; g.fillStyle = '#fff'; g.font = '900 96px "Noto Sans TC",sans-serif'; g.fillText(name, w / 2, 160, w - 200);
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: 0, toneMapped: false, depthWrite: false })); s.scale.set(2.6, 0.65, 1); return s;
+}
+async function awardLooks(ev, ids) {
+  return Promise.all(ids.map(async id => {
+    if (!id) return null;
+    const ms = ev.matches.filter(m => (m.a === id || m.b === id) && m.a && m.b && m.start_at).sort((x, y) => ((y.a === id) - (x.a === id)) || ((y.wave || 0) - (x.wave || 0)));
+    for (const m of ms.slice(0, 3)) { try { const r = (await api(`event/match?id=${ev.event.id}&k=${encodeURIComponent(m.mkey)}`)).match.result; const s = m.a === id ? r.a : r.b; if (s) return s; } catch (e) { } }
+    return null;
+  }));
+}
+async function startAward(eid) {
+  let ev; try { ev = await api('event?id=' + eid); } catch (e) { return toast(e.message, 4000); }
+  const d = ev.event.data, pl = d.placements; awMark(eid);
+  if (ev.event.status !== 'done' || !pl) return toast('賽事還沒結束');
+  try { await document.fonts.ready; } catch (e) { }
+  const byRank = r => +(Object.keys(pl).find(k => pl[k] === r) || 0);
+  const ids = [byRank(1), byRank(2), byRank(3)], looks = await awardLooks(ev, ids);
+  endAward(true);
+  closeAll(); layer('title', false); mode = 'award'; B = null; hangar.visible = false; arena.visible = false; stage.visible = true;
+  const nm = id => (d.names && d.names[id]) || '';
+  const mechs = ids.map((id, i) => {
+    if (!id) return null;
+    const lk = looks[i], m = makeMech(TPL, lk && lk.palette || 'hero'); SLOTS.forEach(s => m.setInstalled(s, 1));
+    m.root.position.set(PODX[i], PODH[i] + 9, 0); m.root.rotation.y = i === 1 ? 0.28 : i === 2 ? -0.28 : 0; m.root.visible = false; stage.add(m.root);
+    m.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return m;
+  });
+  const top = mechs[0] ? new THREE.Box3().setFromObject(mechs[0].root).max.y - mechs[0].root.position.y : 2.4;
+  const sprites = ids.map((id, i) => { if (!id) return null; const s = nameSprite(i, nm(id)); s.position.set(PODX[i], PODH[i] + top + 0.55, 0); stage.add(s); return s; });
+  if (AWS.screen.material.map) AWS.screen.material.map.dispose();
+  AWS.screen.material.map = signTex([[ev.event.name, 96, 100], ['AWARD CEREMONY ・ 頒獎典禮', 50, 190]], 1024, 256, '#05080d', '#ffc83a'); AWS.screen.material.needsUpdate = true;
+  CF.forEach(c => c.life = 0); AWS.spots.forEach(s => s.intensity = 0); AWS.beams.forEach(b => b.op = 0);
+  AW = { eid, t: 0, mechs, sprites, top, ids, names: ids.map(nm), done: {}, shake: 0, camP: new THREE.Vector3(0, 7, 18), camL: new THREE.Vector3(0, 2.5, 0) };
+  cam.position.copy(AW.camP); cam.lookAt(AW.camL);
+  $('awEv').textContent = ev.event.name;
+  const me = USER && USER.id, rows = Object.entries(pl).sort((a, b) => a[1] - b[1]);
+  $('awList').innerHTML = rows.map(([id, p]) => `<li class="${+id === me ? 'me' : ''} ${p <= 3 ? 'm' + p : ''}"><span>第 ${p} 名</span><b>${esc(nm(+id))}</b></li>`).join('');
+  $('awMe').textContent = me && pl[me] ? `你的名次：第 ${pl[me]} 名（共 ${rows.length} 位）` : '';
+  ['awTitle', 'awCap', 'awEnd'].forEach(k => $(k).classList.remove('show')); $('award').classList.remove('fin');
+  layer('award'); awSndLabel();
+}
+function endAward(keepLayer) {
+  if (!AW) return;
+  AW.mechs.forEach(m => m && m.dispose()); AW.sprites.forEach(s => { if (s) { s.material.map.dispose(); s.material.dispose(); s.removeFromParent(); } });
+  AW = null; stage.visible = false; AWS.halo.visible = false; CF.forEach(c => c.life = 0);
+  if (!keepLayer) layer('award', false);
+}
+function awCap(i, show) {
+  const c = $('awCap');
+  if (!show) return c.classList.remove('show');
+  c.style.setProperty('--mc', i == null ? '#ffc83a' : MEDAL_CSS[i]); c.classList.toggle('big', i === 0);
+  $('awCapS').textContent = i == null ? '' : PLACE_TXT[i]; $('awCapN').textContent = i == null ? '冠軍是……' : AW.names[i];
+  c.classList.add('show');
+}
+function stepAward(dt) {
+  const A = AW; A.t += dt; const t = A.t, once = (k, at, f) => { if (t >= at && !A.done[k]) { A.done[k] = 1; f(); } };
+  const narrow = cam.aspect < 0.9;
+  once('w', 0.05, () => sfx('whoosh'));
+  once('ti', AT.title, () => $('awTitle').classList.add('show'));
+  once('to', AT.p3 - 0.4, () => $('awTitle').classList.remove('show'));
+  // 三名機甲從天而降
+  [[2, AT.p3], [1, AT.p2], [0, AT.p1]].forEach(([i, at]) => {
+    const m = A.mechs[i]; if (!m) return;
+    const k = clamp01((t - at) / DROP); m.root.visible = t >= at - 0.05;
+    m.root.position.y = PODH[i] + 9 * Math.pow(1 - k, 3); m.pose.boost = t < at + DROP ? 1 - k * 0.6 : Math.max(0, m.pose.boost - dt * 2);
+    once('d' + i, at, () => sfx('whoosh'));
+    once('l' + i, at + DROP, () => {
+      const p = new THREE.Vector3(PODX[i], PODH[i] + 0.1, 0.4); burst(p, i ? 60 : 160, i ? MEDAL[i] : 0xffd23f); sfx('thud'); A.shake = i ? 0.25 : 0.6;
+      if (i) { sfx('chime'); awCap(i, true); }
+      else { sfx('fanfare'); awCap(0, true); confCannon(-6, 1); confCannon(6, -1); AWS.halo.visible = true; }
+    });
+    if (t > at + DROP) { const tgt = i ? 0.5 : 0.7; m.pose.aim += (tgt - m.pose.aim) * Math.min(1, dt * 3); if (!i) m.pose.charge += (0.4 - m.pose.charge) * Math.min(1, dt * 2); }
+    const s = A.sprites[i]; if (s) s.material.opacity = clamp01((t - at - DROP - 0.2) / 0.5);
+    m.update(dt);
+  });
+  once('c3', AT.p2 - 0.4, () => awCap(2, false));
+  once('c2', AT.roll - 0.3, () => awCap(1, false));
+  once('r', AT.roll, () => { sfx('roll'); awCap(null, true); });
+  once('cr', AT.p1 - 0.2, () => awCap(null, false));
+  once('f', AT.final, () => { awCap(0, false); confRain(220); });
+  once('e', AT.end, () => { $('award').classList.add('fin'); $('awEnd').classList.add('show'); });
+  if (t > AT.final + 1 && Math.random() < dt * 6) confRain(6);
+  // 燈光
+  const lit = [t > AT.p1 + DROP, t > AT.p2 + DROP, t > AT.p3 + DROP], dark = t > AT.roll && t < AT.p1 + DROP;
+  AWS.spots.forEach((s, i) => { const want = dark ? (i === 0 ? 0 : 5) : lit[i] ? (i ? 55 : 70) : 0; s.intensity += (want - s.intensity) * Math.min(1, dt * 4); });
+  const pod = i => new THREE.Vector3(PODX[i], PODH[i], 0);
+  AWS.beams.forEach((b, i) => {
+    let want, op = 0.2;
+    const sweep = (sp, r) => new THREE.Vector3(Math.sin(t * sp + i * 1.7) * r, 0, Math.cos(t * sp * 0.8 + i) * 3);
+    if (t < AT.p3 + DROP) want = sweep(0.9, 6);
+    else if (t < AT.roll) want = (i < 2 || (t > AT.p2 + DROP && i < 4)) ? pod(i < 2 ? 2 : 1) : sweep(0.6, 6);
+    else if (t < AT.p1 + DROP) { want = sweep(3.2, 5); op = Math.random() < 0.25 ? 0.05 : 0.28; }
+    else if (t < AT.final) want = pod(0);
+    else { want = i === 2 || i === 1 ? pod(0) : i === 0 ? pod(1) : i === 3 ? pod(2) : sweep(0.5, 7); op = 0.17; }
+    b.cur.lerp(want, Math.min(1, dt * (t > AT.roll && t < AT.p1 ? 8 : 3))); b.op += (op - b.op) * Math.min(1, dt * 5);
+    const dir = b.cur.clone().sub(b.o), len = dir.length(); b.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize()); b.m.scale.set(1, len, 1); b.m.material.opacity = b.op;
+  });
+  AWS.pillar.material.opacity = t > AT.p1 - 0.8 && t < AT.p1 + DROP + 1.2 ? Math.min(0.32, (t - AT.p1 + 0.8) * 0.3) * clamp01((AT.p1 + DROP + 1.2 - t) / 0.8) : 0;
+  if (AWS.halo.visible) { const k = clamp01((t - AT.p1 - DROP) / 0.8); AWS.halo.position.set(0, PODH[0] + A.top + 0.18 + Math.sin(t * 2) * 0.04, 0); AWS.halo.rotation.set(Math.PI / 2 + 0.25, 0, t * 1.5); AWS.halo.scale.setScalar(0.2 + ease(k) * 0.8); }
+  tickConf(dt);
+  // 鏡頭
+  const f = narrow ? 1.7 : 1;
+  let P, L;
+  if (t < AT.p3) { P = new THREE.Vector3(0, 6.5 - t * 0.4, (17 - t * 1.2) * f); L = new THREE.Vector3(0, 3.0, 0); }
+  else if (t < AT.p2) { P = new THREE.Vector3(PODX[2] + 1.8 * f, 2.6 + 0.4 * f, 7.4 * f); L = new THREE.Vector3(PODX[2], PODH[2] + 1.75, 0); }
+  else if (t < AT.roll) { P = new THREE.Vector3(PODX[1] - 1.8 * f, 2.8 + 0.4 * f, 7.4 * f); L = new THREE.Vector3(PODX[1], PODH[1] + 1.75, 0); }
+  else if (t < AT.p1 + DROP) { P = new THREE.Vector3(Math.sin(t * 0.7) * 1.5, 3.6, 11 * f); L = new THREE.Vector3(0, PODH[0] + 1.2, 0); }
+  else if (t < AT.final) { P = new THREE.Vector3(1.0, PODH[0] + 1.9, 7.6 * f); L = new THREE.Vector3(0, PODH[0] + 1.8, 0); }
+  else {
+    const a = Math.sin((t - AT.final) * 0.18) * 0.38, panel = t > AT.end - 0.3 ? 1 : 0, dx = panel && !narrow ? 2.4 : 0, dy = panel && narrow ? -2.6 : 0;
+    P = new THREE.Vector3(Math.sin(a) * 11.5 * f + dx, 3.9 + dy, Math.cos(a) * 11.5 * f); L = new THREE.Vector3(dx, 2.0 + dy, 0);
+  }
+  const k = Math.min(1, dt * (t < AT.p3 ? 1.2 : 2.2)); A.camP.lerp(P, k); A.camL.lerp(L, k);
+  A.shake = Math.max(0, A.shake - dt * 1.5);
+  cam.position.copy(A.camP).add(new THREE.Vector3((Math.random() - 0.5) * A.shake * 0.3, (Math.random() - 0.5) * A.shake * 0.3, 0)); cam.lookAt(A.camL);
+  const fov = narrow ? 50 : 34; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  A.silent = false;
+}
+function awSndLabel() { $('awSnd').textContent = !sndOn() ? '音效：關' : (AC && AC.state === 'running') ? '音效：開' : '開啟音效'; }
+$('awSnd').onclick = () => { if (sndOn() && !(AC && AC.state === 'running')) { audio(); setTimeout(awSndLabel, 200); return; } try { localStorage.setItem('pml.snd', sndOn() ? '0' : '1'); } catch (e) { } if (sndOn()) audio(); awSndLabel(); };
+$('awSkip').onclick = () => { if (!AW) return; if (AW.t >= AT.end) return; AW.silent = true; const dt = 0.05; while (AW.t < AT.end + 0.1) { AW.silent = true; stepAward(dt); } AW.camP.copy(cam.position); };
+$('awAgain').onclick = () => { if (AW) startAward(AW.eid); };
+$('awBack').onclick = () => { const eid = AW && AW.eid; endAward(); openEvents(eid); };
+const awSeen = id => { try { return localStorage.getItem('pml.aw.' + id) === '1'; } catch (e) { return true; } };
+const awMark = id => { try { localStorage.setItem('pml.aw.' + id, '1'); } catch (e) { } };
+
 /* ================= 主迴圈 ================= */
 let last = performance.now(), clock = 0;
 const spotsPos = {};
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
-  if (mode !== 'battle' && cam.fov !== 34) { cam.fov = 34; cam.updateProjectionMatrix(); }
+  if (mode !== 'battle' && mode !== 'award' && cam.fov !== 34) { cam.fov = 34; cam.updateProjectionMatrix(); }
   if (hero && (mode === 'title' || mode === 'hangar' || mode === 'term' || mode === 'install' || mode === 'loading' || mode === 'paint')) {
     hero.update(dt);
     camT += dt * 0.12;
@@ -910,6 +1140,8 @@ function frame(now) {
       hero.root.updateMatrixWorld(true);
       layoutSpots();
     }
+  } else if (mode === 'award' && AW) {
+    stepAward(dt);
   } else if (mode === 'battle' && B) {
     stepBattle(dt);
     const xa = fighters[0].root.position.x, xb = fighters[1].root.position.x;
