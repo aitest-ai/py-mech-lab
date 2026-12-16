@@ -111,7 +111,7 @@ async function openDetail(id) {
     }).join('');
   };
   const slots = SLOTS.concat(['tactic', 'paint']).filter(s => bySlot[s] || telBy[s]);
-  $('detail').innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${esc(u.name)} <span class="mute mono">${esc(u.login)}</span></h2><span class="mute">${esc(u.grp || '')}・${esc(u.email || '未設信箱')}・最近上線 ${fmt(u.last_seen)}</span><span class="sp"></span>${(x ? x.flags : []).map(([f, c]) => `<span class="flag ${c}">${f}</span>`).join('')}</div>
+  $('detail').innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${esc(u.name)} <span class="mute mono">${esc(u.login)}</span></h2><span class="mute">${esc(u.grp || '')}・最近上線 ${fmt(u.last_seen)}</span><span class="sp"></span>${(x ? x.flags : []).map(([f, c]) => `<span class="flag ${c}">${f}</span>`).join('')}</div>
     <div class="kpi" style="margin-top:10px"><div><span class="mute">專注寫程式</span><b>${mins(sum('active_ms'))} 分</b></div><div><span class="mute">自己打的字</span><b>${sum('typed')}</b></div><div><span class="mute">貼上的字</span><b>${sum('pasted')}</b><span class="mute">${sum('paste_events')} 次</span></div><div><span class="mute">執行測試</span><b>${sum('tests')} 次</b></div><div><span class="mute">程式版本</span><b>${d.versions.length}</b></div><div><span class="mute">PVP</span><b>${d.pvp.length} 場</b></div></div></div>
     ${slots.map(s => { const t = telBy[s] || {}, m = d.mods.find(q => q.slot === s); return `<div class="card"><div class="row"><h2 style="margin:0">${SN[s]}</h2>${m ? `<span class="rk ${m.v_rank || m.rank} ${m.v_rank ? 'v' : ''}">${m.v_rank || m.rank}</span><span class="mute">安裝於 ${fmt(m.updated_at)}</span>` : ''}<span class="sp"></span><span class="mute">專注 ${mins(t.ms)} 分・打字 ${t.typed || 0}・貼上 ${t.pasted || 0}（${t.pe || 0} 次）・測試 ${t.tests || 0} 次</span></div>${verHtml(s)}</div>`; }).join('')}
     <div class="card"><h2>PVP 紀錄</h2><table><tr><th>時間</th><th>對手</th><th>結果</th><th class="num">積分變化</th></tr>${d.pvp.map(p => { const a = p.a === id, won = a ? p.winner === 0 : p.winner === 1; return `<tr><td>${fmt(p.done_at)}</td><td>${esc(a ? (p.npc ? '電腦 ' + p.npc : p.bn) : p.an)}</td><td>${won ? '勝' : '敗'}</td><td class="num">${a ? p.delta : -p.delta}</td></tr>`; }).join('') || '<tr><td colspan="4" class="mute">沒有</td></tr>'}</table></div>`;
@@ -398,11 +398,11 @@ $('gCsv').onclick = () => {
 async function loadAdmin() {
   if (ME.role !== 'admin') { $('ttbl').innerHTML = '<tr><td class="mute">只有系統管理員可以管理教師帳號。</td></tr>'; $('nadd').disabled = true; return; }
   const r = await api('a/teachers');
-  $('ttbl').innerHTML = `<tr><th>帳號</th><th>姓名</th><th>身分</th><th>信箱</th><th>最近上線</th><th></th></tr>` + r.rows.map(u => `<tr><td class="mono">${esc(u.login)}</td><td>${esc(u.name)}</td><td>${u.role === 'admin' ? '管理員' : '教師'}</td><td>${esc(u.email || '')}</td><td>${fmt(u.last_seen)}</td><td>${u.role === 'teacher' ? `<button class="btn sm ghost" data-act="${u.id}" data-v="${u.active ? 0 : 1}">${u.active ? '停用' : '啟用'}</button>` : ''}</td></tr>`).join('');
+  $('ttbl').innerHTML = `<tr><th>帳號</th><th>姓名</th><th>身分</th><th>最近上線</th><th></th></tr>` + r.rows.map(u => `<tr><td class="mono">${esc(u.login)}</td><td>${esc(u.name)}</td><td>${u.role === 'admin' ? '管理員' : '教師'}</td><td>${fmt(u.last_seen)}</td><td>${u.role === 'teacher' ? `<button class="btn sm ghost" data-act="${u.id}" data-v="${u.active ? 0 : 1}">${u.active ? '停用' : '啟用'}</button>` : ''}</td></tr>`).join('');
 }
 $('ttbl').onclick = async e => { const b = e.target.closest('[data-act]'); if (!b) return; await api('a/teacher/active', { id: +b.dataset.act, active: +b.dataset.v }); loadAdmin(); };
 $('nadd').onclick = async () => {
-  try { const r = await api('a/teacher', { login: $('nlogin').value.trim(), name: $('nname').value.trim(), email: $('nmail').value.trim() }); $('nmsg').className = 'msg ok'; $('nmsg').innerHTML = `已建立。初始密碼：<b class="mono">${esc(r.pw)}</b>（請抄下來交給老師）`; loadAdmin(); }
+  try { const r = await api('a/teacher', { login: $('nlogin').value.trim(), name: $('nname').value.trim() }); $('nmsg').className = 'msg ok'; $('nmsg').innerHTML = `已建立。初始密碼：<b class="mono">${esc(r.pw)}</b>（請抄下來交給老師）`; loadAdmin(); }
   catch (e) { $('nmsg').className = 'msg bad'; $('nmsg').textContent = e.message; }
 };
 $('ximp').onclick = async () => {
@@ -411,7 +411,7 @@ $('ximp').onclick = async () => {
     if (!window.XLSX) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
     const wb = window.XLSX.read(await f.arrayBuffer()), rows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
     const pick = (r, ...ks) => { for (const k of Object.keys(r)) if (ks.some(x => k.includes(x))) return String(r[k]).trim(); return ''; };
-    const out = rows.map(r => ({ login: pick(r, '學號'), name: pick(r, '姓名'), email: pick(r, '信箱', 'mail'), dept: pick(r, '系所'), grp: $('xgrp').value.trim() || pick(r, '分組') })).filter(r => r.login);
+    const out = rows.map(r => ({ login: pick(r, '學號'), name: pick(r, '姓名'), dept: pick(r, '系所'), grp: $('xgrp').value.trim() || pick(r, '分組') })).filter(r => r.login);
     const d = await api('t/import', { rows: out }); $('xmsg').className = 'msg ok'; $('xmsg').textContent = `匯入 ${d.n} 位`; loadStudents();
   } catch (e) { $('xmsg').className = 'msg bad'; $('xmsg').textContent = e.message || '匯入失敗'; }
 };

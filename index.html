@@ -72,10 +72,8 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
   <div class="logo pe">
     <h1><b>PY MECH LAB</b>Python<br>機甲研究所</h1>
     <p>每一段你寫好的程式，都會變成機甲身上的一塊外甲。寫得越精簡、跑得越快，機甲就越強。</p>
-    <form class="auth" id="loginBox" autocomplete="on"><input id="lgId" placeholder="學號" autocomplete="username" aria-label="學號" inputmode="text"><input id="lgPw" type="password" placeholder="密碼" autocomplete="current-password" aria-label="密碼"><button class="btn hot" id="lgBtn" type="submit">登入</button><div class="trow"><button class="lnk" type="button" id="fgOpen">忘記密碼</button><span class="note">第一次登入：密碼就是學號</span></div></form>
-    <form class="auth" id="setupBox" hidden><div class="note big">第一次登入，請先設定新密碼和收信信箱（忘記密碼時會寄重設信到這裡）。</div><input id="suPw" type="password" placeholder="新密碼（8 碼以上，英文加數字）" autocomplete="new-password" aria-label="新密碼"><input id="suPw2" type="password" placeholder="再輸入一次新密碼" autocomplete="new-password" aria-label="再輸入一次新密碼"><input id="suMail" type="email" placeholder="信箱" autocomplete="email" aria-label="信箱"><button class="btn hot" id="suBtn" type="submit">儲存並進入</button></form>
-    <form class="auth" id="resetBox" hidden><div class="note big">設定新密碼</div><input id="rsPw" type="password" placeholder="新密碼（8 碼以上，英文加數字）" autocomplete="new-password" aria-label="新密碼"><input id="rsPw2" type="password" placeholder="再輸入一次新密碼" autocomplete="new-password" aria-label="再輸入一次新密碼"><button class="btn hot" id="rsBtn" type="submit">更新密碼</button></form>
-    <form class="auth" id="forgotBox" hidden><div class="note big">輸入學號，系統會寄重設密碼信到你設定的信箱。</div><input id="fgId" placeholder="學號" aria-label="學號"><button class="btn hot" id="fgSend" type="submit">寄出重設信</button><div class="trow"><button class="lnk" type="button" id="fgBack">回登入</button></div></form>
+    <form class="auth" id="loginBox" autocomplete="on"><input id="lgId" placeholder="學號" autocomplete="username" aria-label="學號" inputmode="text"><input id="lgPw" type="password" placeholder="密碼" autocomplete="current-password" aria-label="密碼"><button class="btn hot" id="lgBtn" type="submit">登入</button><div class="trow"><span class="note">第一次登入：密碼就是學號。忘記密碼請找老師重設。</span></div></form>
+    <form class="auth" id="setupBox" hidden><div class="note big">第一次登入，請先設定新密碼。</div><input id="suPw" type="password" placeholder="新密碼（8 碼以上，英文加數字）" autocomplete="new-password" aria-label="新密碼"><input id="suPw2" type="password" placeholder="再輸入一次新密碼" autocomplete="new-password" aria-label="再輸入一次新密碼"><button class="btn hot" id="suBtn" type="submit">儲存並進入</button></form>
     <div class="auth" id="enterBox" hidden><div class="note big" id="hello"></div><button class="btn hot" id="startBtn">進入機庫</button><div class="trow"><button class="lnk" type="button" id="logoutBtn">登出，換別的帳號</button></div></div>
     <div id="lgMsg" role="status"></div>
   </div>
@@ -282,9 +280,9 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 </style>
 <section class="layer modal" id="acct">
   <div class="pn pe"><div class="hd">ACCOUNT</div><h2 id="acName"></h2>
-    <div class="fm"><label>目前的密碼<input id="acOld" type="password" autocomplete="current-password"></label><label>新密碼（8 碼以上，英文加數字）<input id="acPw" type="password" autocomplete="new-password"></label><label>再輸入一次新密碼<input id="acPw2" type="password" autocomplete="new-password"></label><label>收信信箱（忘記密碼時用）<input id="acMail" type="email" autocomplete="email"></label></div>
+    <div class="fm"><label>目前的密碼<input id="acOld" type="password" autocomplete="current-password"></label><label>新密碼（8 碼以上，英文加數字）<input id="acPw" type="password" autocomplete="new-password"></label><label>再輸入一次新密碼<input id="acPw2" type="password" autocomplete="new-password"></label></div>
     <div class="msg" id="acMsg" role="status"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px"><button class="btn ghost" id="acTest">寄測試信</button><button class="btn ghost" id="acOut">登出</button><button class="btn ghost" id="acClose">關閉</button><button class="btn hot" id="acSave">儲存</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px"><button class="btn ghost" id="acOut">登出</button><button class="btn ghost" id="acClose">關閉</button><button class="btn hot" id="acSave">儲存</button></div>
   </div>
 </section>
 

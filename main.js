@@ -222,8 +222,6 @@ async function boot() {
   ld(100, '完成');
   setTimeout(() => $('loading').remove(), 300);
   SLOTS.forEach(s => hero.setInstalled(s, 1)); mode = 'title'; layer('title');
-  const rt = new URLSearchParams(location.search).get('reset');
-  if (rt) { RESET = rt; history.replaceState(null, '', location.pathname); return showAuth('resetBox'); }
   if (token.get()) { try { USER = (await api('me')).user; return afterLogin(); } catch (e) { token.set(null); } }
   showAuth('loginBox');
 }
@@ -235,8 +233,7 @@ function rebuildHero() {
   SLOTS.forEach(s => hero.setInstalled(s, S.mods[s] && S.mods[s].rank ? 1 : 0));
 }
 /* ---------- 登入 ---------- */
-let RESET = null;
-const AUTH = ['loginBox', 'setupBox', 'resetBox', 'forgotBox', 'enterBox'];
+const AUTH = ['loginBox', 'setupBox', 'enterBox'];
 function showAuth(id, msg = '', ok = false) { AUTH.forEach(k => $(k).hidden = k !== id); $('lgMsg').textContent = msg; $('lgMsg').className = ok ? 'ok' : ''; const f = $(id).querySelector('input'); if (f && innerWidth > 820) setTimeout(() => f.focus(), 50); }
 const busy = (btn, on) => { btn.disabled = on; };
 $('loginBox').onsubmit = async e => {
@@ -247,7 +244,7 @@ $('loginBox').onsubmit = async e => {
 };
 async function afterLogin() {
   if (USER.role !== 'student') { $('lgMsg').innerHTML = ''; showAuth('enterBox'); $('hello').innerHTML = `${esc(USER.name)} 老師您好。<br>教師後台在 <a href="/teacher" style="color:var(--cy)">/teacher</a>，也可以進機庫試玩（進度會存在您的帳號）。`; }
-  if (USER.must_change) { $('suMail').value = USER.email || ''; return showAuth('setupBox'); }
+  if (USER.must_change) return showAuth('setupBox');
   await loadState(); rebuildHero();
   if (USER.role === 'student') { showAuth('enterBox'); $('hello').textContent = `${USER.name}，歡迎回到機甲研究所。`; }
   if (WATCH) { const [eid, k] = WATCH.split(':'); WATCH = null; await openEvents(+eid); watchMatch(+eid, k); }
@@ -257,23 +254,9 @@ $('setupBox').onsubmit = async e => {
   e.preventDefault();
   if ($('suPw').value !== $('suPw2').value) return showAuth('setupBox', '兩次輸入的新密碼不一樣');
   busy($('suBtn'), true);
-  try { await api('account', { pw: $('suPw').value, email: $('suMail').value.trim() }); USER.must_change = false; USER.email = $('suMail').value.trim(); $('suPw').value = $('suPw2').value = ''; await afterLogin(); $('lgMsg').textContent = '密碼和信箱設定好了'; $('lgMsg').className = 'ok'; }
+  try { await api('account', { pw: $('suPw').value }); USER.must_change = false; $('suPw').value = $('suPw2').value = ''; await afterLogin(); $('lgMsg').textContent = '新密碼設定好了'; $('lgMsg').className = 'ok'; }
   catch (err) { $('lgMsg').textContent = err.message; $('lgMsg').className = ''; }
   busy($('suBtn'), false);
-};
-$('resetBox').onsubmit = async e => {
-  e.preventDefault();
-  if ($('rsPw').value !== $('rsPw2').value) return showAuth('resetBox', '兩次輸入的新密碼不一樣');
-  try { await api('reset', { token: RESET, pw: $('rsPw').value }); RESET = null; showAuth('loginBox', '密碼更新好了，請用新密碼登入。', true); }
-  catch (err) { $('lgMsg').textContent = err.message; }
-};
-$('fgOpen').onclick = () => { $('fgId').value = $('lgId').value; showAuth('forgotBox'); };
-$('fgBack').onclick = () => showAuth('loginBox');
-$('forgotBox').onsubmit = async e => {
-  e.preventDefault(); busy($('fgSend'), true);
-  try { const d = await api('forgot', { login: $('fgId').value.trim() }); showAuth('loginBox', d.msg, true); }
-  catch (err) { $('lgMsg').textContent = err.message; $('lgMsg').className = ''; }
-  busy($('fgSend'), false);
 };
 async function logout() { flushTel(); if (saveT) await saveNow(); api('logout', {}).catch(() => {}); token.set(null); location.href = location.pathname; }
 $('logoutBtn').onclick = logout;
@@ -826,20 +809,19 @@ $('pnClose').onclick = () => { flushTel(); layer('paint', false); rebuildHero();
 
 /* ================= 帳號 ================= */
 function openAcct() {
-  $('acName').textContent = `${USER.name}（${USER.login}）`; $('acMail').value = USER.email || '';
+  $('acName').textContent = `${USER.name}（${USER.login}）`;
   ['acOld', 'acPw', 'acPw2'].forEach(k => $(k).value = ''); $('acMsg').textContent = ''; layer('acct');
 }
 const acMsg = (t, ok) => { $('acMsg').textContent = t; $('acMsg').className = 'msg ' + (ok ? 'ok' : 'bad'); };
 $('acClose').onclick = () => layer('acct', false);
 $('acOut').onclick = logout;
 $('acSave').onclick = async () => {
-  const body = {}, mail = $('acMail').value.trim();
-  if ($('acPw').value) { if ($('acPw').value !== $('acPw2').value) return acMsg('兩次輸入的新密碼不一樣'); body.old = $('acOld').value; body.pw = $('acPw').value; }
-  if (mail !== (USER.email || '')) body.email = mail;
-  if (!Object.keys(body).length) return acMsg('沒有要更改的內容');
-  try { await api('account', body); if (body.email) USER.email = body.email; acMsg('已儲存', true); ['acOld', 'acPw', 'acPw2'].forEach(k => $(k).value = ''); } catch (e) { acMsg(e.message); }
+  const body = {};
+  if (!$('acPw').value) return acMsg('請輸入新密碼');
+  if ($('acPw').value !== $('acPw2').value) return acMsg('兩次輸入的新密碼不一樣');
+  body.old = $('acOld').value; body.pw = $('acPw').value;
+  try { await api('account', body); acMsg('密碼已更新', true); ['acOld', 'acPw', 'acPw2'].forEach(k => $(k).value = ''); } catch (e) { acMsg(e.message); }
 };
-$('acTest').onclick = async () => { try { await api('testmail', {}); acMsg('測試信已寄出，請到信箱確認（也看看垃圾郵件）', true); } catch (e) { acMsg(e.message); } };
 
 /* ================= 正式賽事（觀戰） ================= */
 let EV = null, evTimer = null, evTick = null;

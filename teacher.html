@@ -57,7 +57,7 @@ pre{background:#070a0f;border:1px solid var(--line);border-radius:6px;padding:8p
 <body>
 <header><h1><b>PY MECH LAB</b> 教師後台</h1><nav id="nav"></nav><span class="sp"></span><span id="who" class="mute"></span><a href="/" class="btn ghost" style="text-decoration:none">學生畫面</a><button class="btn ghost" id="out">登出</button></header>
 <main>
-  <div id="login" class="card" hidden><h2>教師登入</h2><input id="lid" placeholder="帳號" autocomplete="username"><input id="lpw" type="password" placeholder="密碼" autocomplete="current-password"><div class="row" style="margin-top:6px"><button class="btn hot" id="lgo">登入</button></div><div class="msg bad" id="lmsg"></div><p class="mute">第一次登入請先到 <a href="/" style="color:var(--cy)">學生畫面</a> 設定新密碼與信箱，再回來這裡。</p></div>
+  <div id="login" class="card" hidden><h2>教師登入</h2><input id="lid" placeholder="帳號" autocomplete="username"><input id="lpw" type="password" placeholder="密碼" autocomplete="current-password"><div class="row" style="margin-top:6px"><button class="btn hot" id="lgo">登入</button></div><div class="msg bad" id="lmsg"></div><p class="mute">第一次登入請先到 <a href="/" style="color:var(--cy)">學生畫面</a> 設定新密碼，再回來這裡。</p></div>
 
   <section class="tab" id="t-students">
     <div class="card"><div class="row"><h2 style="margin:0">學生總覽</h2><span class="sp"></span><input id="q" placeholder="搜尋姓名或學號"><select id="grp"><option value="">全部組別</option><option>數學組</option><option>資訊組</option></select><button class="btn" id="verifyAll">驗算全班評等</button><button class="btn ghost" id="reload">重新整理</button></div>
@@ -92,9 +92,9 @@ pre{background:#070a0f;border:1px solid var(--line);border-radius:6px;padding:8p
 
   <section class="tab" id="t-admin">
     <div class="card"><h2>教師帳號</h2><table id="ttbl"></table>
-      <h3>新增教師</h3><div class="row"><input id="nlogin" placeholder="帳號（英數字）"><input id="nname" placeholder="姓名"><input id="nmail" placeholder="信箱（可不填）"><button class="btn hot" id="nadd">建立</button></div><div class="msg" id="nmsg"></div>
-      <p class="mute">建立後會顯示一組初始密碼，請交給老師；第一次登入要先改密碼、設定信箱。</p></div>
-    <div class="card"><h2>匯入學生名單</h2><p class="mute">上傳學校名單 Excel（欄位：姓名、學號、電子郵件信箱、系所、分組）。已存在的學號只更新姓名與系所。新學生的初始密碼是學號。</p>
+      <h3>新增教師</h3><div class="row"><input id="nlogin" placeholder="帳號（英數字）"><input id="nname" placeholder="姓名"><button class="btn hot" id="nadd">建立</button></div><div class="msg" id="nmsg"></div>
+      <p class="mute">建立後會顯示一組初始密碼，請交給老師；第一次登入要先改密碼。</p></div>
+    <div class="card"><h2>匯入學生名單</h2><p class="mute">上傳學校名單 Excel（欄位：姓名、學號、系所、分組）。已存在的學號只更新姓名與系所。新學生的初始密碼是學號。</p>
       <div class="row"><input type="file" id="xfile" accept=".xlsx,.xls,.csv"><input id="xgrp" placeholder="組別（例如 數學組）"><button class="btn" id="ximp">匯入</button></div><div class="msg" id="xmsg"></div></div>
   </section>
 </main>
