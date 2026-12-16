@@ -22,7 +22,7 @@ const CHAPTERS = [
   { id: 1, name: '第一章 啟動', slots: ['sensor', 'weapon'], opp: 't1', goal: '寫好頭部感測器與武器管制，打倒訓練機 T-1' },
   { id: 2, name: '第二章 讀懂對手', slots: ['armor', 'core'], opp: 'shield', goal: '寫好戰鬥紀錄器與 AI 預測核心，打倒阿盾' },
   { id: 3, name: '第三章 全裝備', slots: ['energy', 'thrust'], opp: 'sniper', goal: '寫好能源排程與推進雷達，打倒遠鷹' },
-  { id: 4, name: '終章 實戰', slots: [], opp: null, goal: '寫戰術晶片、上 PVP 天梯磨練，參加老師舉辦的正式淘汰賽' },
+  { id: 4, name: '終章 實戰', slots: [], opp: null, goal: 'PVP 對戰，參加老師舉辦的正式賽事' },
 ];
 const CUP_NPCS = ['shield', 'rush', 'sniper', 'wall', 'reader', 'brute', 'gale'];
 
@@ -49,7 +49,7 @@ const look = () => S.paint || 'hero';
 async function publishLoadout() {
   const r = pyCall('bundle_bc', JSON.stringify(mySpec().mods), allInstalled() ? (S.tactic || '') : '');
   if (!r.ok) { toast('上傳機甲失敗：' + r.errors[0], 5000); return; }
-  try { const x = await api('loadout', { bc: r.bc, ranks: ranks(), paint: S.paint }); if (x.ready && !(LO && LO.ready)) toast('機甲已登錄 PVP 天梯，可以開始配對了！', 4000); LO = Object.assign(LO || { rating: 1000, games: 0, wins: 0 }, { ready: x.ready }); }
+  try { const x = await api('loadout', { bc: r.bc, ranks: ranks(), paint: S.paint }); if (x.ready && !(LO && LO.ready)) toast('機甲可以上場 PVP 了！', 3000); LO = Object.assign(LO || { rating: 1000, games: 0, wins: 0 }, { ready: x.ready }); }
   catch (e) { toast('上傳機甲失敗：' + e.message, 5000); }
 }
 /* ---------- 學習歷程紀錄：打字、貼上、刪除、專注時間、測試次數 ---------- */
@@ -335,7 +335,7 @@ $('cupBtn').onclick = () => openCup();
 
 function pickOpponent() {
   const keys = ['t1', 'shield', 'rush', 'sniper', 'wall', 'reader', 'brute', 'gale'];
-  showBanner('SIMULATION', '自由模擬戰', '<p>選一位對手。模擬戰不影響章節進度。</p>', keys.map(k => [NPCS[k].name, () => startBattle(k, {})]).concat([['取消', () => { hideBanner(); layer('battle', false); }]]));
+  showBanner('SIMULATION', '自由模擬戰', '<p>選一位對手（不影響進度）。</p>', keys.map(k => [NPCS[k].name, () => startBattle(k, {})]).concat([['取消', () => { hideBanner(); layer('battle', false); }]]));
   layer('battle'); $('battle').querySelector('.top').style.visibility = 'hidden'; $('battle').querySelector('.ctl').style.visibility = 'hidden';
 }
 
@@ -356,11 +356,11 @@ let lastGrade = null;
 const starter = m => `${m.sig}\n    # 在這裡寫你的程式\n    return None\n`;
 function openTerm(slot) {
   const m = MODS.find(x => x.slot === slot); focusSlot = slot; lastGrade = null;
-  $('tUnit').textContent = `${slotCh(slot).name}・練習：${m.unit}・影響數值：${m.stat_name}`;
+  $('tUnit').textContent = `練習：${m.unit}・強化：${m.stat_name}`;
   $('tTitle').textContent = `${m.part}　${m.func}()`;
   $('tBrief').innerHTML = `<p style="margin:0 0 6px">${esc(m.brief[0])}</p><ul>${m.brief.slice(1).map(b => `<li>${esc(b)}</li>`).join('')}</ul>`;
   $('tEx').innerHTML = `<tr><th>輸入</th><th>應該回傳</th></tr>` + m.examples.map(e => `<tr><td><code>${esc(e.args)}</code></td><td><code>${esc(e.expected)}</code></td></tr>`).join('');
-  $('tNote').textContent = `正式測試共 ${m.ntests} 筆，全部通過才能安裝。評等看執行步數與程式長度，越少越好。`;
+  $('tNote').textContent = `共 ${m.ntests} 筆測試，全部通過才能安裝。`;
   tCode.value = S.drafts[slot] || (S.mods[slot] && S.mods[slot].src) || starter(m);
   gutter(tCode, $('tGut'));
   $('tres').innerHTML = ''; $('termErr').innerHTML = ''; $('gradeCard').classList.remove('on'); $('tInstall').disabled = true; $('progBox').hidden = true;
@@ -388,13 +388,13 @@ $('tRun').onclick = () => {
     const gc = $('gradeCard'); gc.classList.add('on');
     if (r.rank) {
       $('gRank').textContent = r.rank; $('gRank').className = 'big rank ' + r.rank; $('gRank').style.border = 0; $('gRank').style.background = 'none';
-      $('gMsg').textContent = `全部 ${r.total} 筆通過！評等 ${r.rank}` + (r.rank === 'S' ? '：跟參考解一樣精簡' : '：還可以更精簡，試著減少步數或行數');
+      $('gMsg').textContent = `全部 ${r.total} 筆通過！評等 ${r.rank}` + (r.rank === 'S' ? '' : '：還可以更精簡');
       const bar = (name, v, ref) => `<div class="mbar"><span>${name}</span><div class="b"><i style="width:${Math.min(100, v / ref / 2.5 * 100)}%"></i><u style="left:${40}%"></u></div><span>${v}（參考 ${ref}）</span></div>`;
-      $('gBars').innerHTML = bar('執行步數', r.steps, r.ref_steps) + bar('程式大小', r.nodes, r.ref_nodes) + '<div style="font-size:11px;color:var(--mute)">橘線是參考解的位置，條越短越好。</div>';
+      $('gBars').innerHTML = bar('執行步數', r.steps, r.ref_steps) + bar('程式大小', r.nodes, r.ref_nodes) + '<div style="font-size:11px;color:var(--mute)">橘線是 S 級標準，越短越好。</div>';
       $('tInstall').disabled = false;
     } else {
       $('gRank').textContent = `${r.passed}/${r.total}`; $('gRank').className = 'big'; $('gRank').style.fontSize = '30px';
-      $('gMsg').textContent = '還有測試沒通過，看下面紅色的那幾筆';
+      $('gMsg').textContent = '有測試沒通過，看下面紅色的那幾筆';
       $('gBars').innerHTML = '';
     }
   }, 30);
@@ -414,7 +414,7 @@ function installAnim(slot, done) { installing = { slot, t: 0, done }; hero.setIn
 /* ================= 戰術晶片 ================= */
 wireEditor($('tacCode'), $('tacGut'));
 trackEditor($('tacCode'), () => $('tac').classList.contains('on') ? 'tactic' : null);
-function openTac() { $('tacCode').value = S.tactic || DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); $('tacMsg').textContent = S.tactic ? '目前已裝上你的戰術晶片。' : '目前使用預設戰術，可以直接改寫。'; layer('tac'); }
+function openTac() { $('tacCode').value = S.tactic || DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); $('tacMsg').textContent = S.tactic ? '目前已裝上你的戰術晶片。' : '目前是預設戰術，可以直接改寫。'; layer('tac'); }
 $('tacClose').onclick = () => { flushTel(); layer('tac', false); };
 $('tacReset').onclick = () => { $('tacCode').value = DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); };
 $('tacSave').onclick = () => {
@@ -585,7 +585,7 @@ function finishBattle() {
   tags.forEach(t => t.style.display = 'none'); bubs.forEach(t => t.style.display = 'none');
   let title = (ctx.event || ctx.replay) ? `${wname} 獲勝` : win ? '勝利' : '落敗', extra = '';
   if (ctx.pvp) extra = `<p style="font-family:var(--hud);font-size:18px">積分 ${Math.round(ctx.rating)}（<span class="${ctx.delta >= 0 ? 'win' : 'lose'}">${ctx.delta >= 0 ? '+' : ''}${ctx.delta}</span>）</p>`;
-  if (win && ctx.chapter && !S.cleared.includes(ctx.chapter)) { S.cleared.push(ctx.chapter); save(); extra = `<p style="color:var(--ok)">${esc(CHAPTERS[ctx.chapter - 1].name)} 完成！${ctx.chapter < 3 ? '下一章的模組已經解鎖。' : '戰術晶片與淘汰賽已經開放。'}</p>`; }
+  if (win && ctx.chapter && !S.cleared.includes(ctx.chapter)) { S.cleared.push(ctx.chapter); save(); extra = `<p style="color:var(--ok)">${esc(CHAPTERS[ctx.chapter - 1].name)} 完成！${ctx.chapter < 3 ? '下一章已解鎖。' : 'PVP、戰術晶片和外觀工坊已開放。'}</p>`; }
   const last = res.rounds[res.rounds.length - 1];
   const how = last.by === 'steps' ? '<p>最後一局血量一樣，比程式執行步數決勝。</p>' : '';
   const body = `<div class="cmp"><div>${esc(B.a.name)}</div><div></div><div>${esc(B.b.name)}</div><b>${res.wins[0]}</b><span>局數</span><b>${res.wins[1]}</b><b>${res.avg_steps[0]}</b><span>平均每回合步數</span><b>${res.avg_steps[1]}</b></div>${how}${extra}`;
@@ -643,7 +643,7 @@ function drawCup() {
   const col = (t, k) => `<div class="col"><small>${t}</small>${by(k).map(card).join('')}</div>`;
   $('brk').innerHTML = `<div class="lane"><h3>勝部</h3>${col('第一輪', 'w1')}${col('準決賽', 'w2')}${col('勝部決賽', 'w3')}${col('總決賽', 'g1')}${by('g2').length ? col('加賽', 'g2') : ''}</div><div class="lane"><h3>敗部</h3>${col('第一輪', 'l1')}${col('第二輪', 'l2')}${col('第三輪', 'l3')}${col('敗部決賽', 'l4')}</div>`;
   const lose = M.filter(m => m.lose === 'me').length, win = M.filter(m => m.win === 'me').length;
-  $('cupMsg').innerHTML = CUP.champ ? `冠軍：<b style="color:var(--or)">${esc(nm(CUP.champ))}</b>　你的機甲 ${win} 勝 ${lose} 敗${CUP.champ === 'me' ? '，奪下冠軍！' : '。點你輸掉的那場看重播，再回機庫改程式。'}` : '';
+  $('cupMsg').innerHTML = CUP.champ ? `冠軍：<b style="color:var(--or)">${esc(nm(CUP.champ))}</b>　你的機甲 ${win} 勝 ${lose} 敗${CUP.champ === 'me' ? '，奪下冠軍！' : '。'}` : '';
 }
 $('brk').onclick = e => { const b = e.target.closest('.mt'); if (!b) return; const m = CUP.M[+b.dataset.i]; playBattle({ res: m.res, a: m.am, b: m.bm, key: null, ctx: { cup: true, label: m.label } }); };
 
@@ -775,7 +775,7 @@ const PAINT_EX = [
 ];
 wireEditor($('pnCode'), $('pnGut'));
 trackEditor($('pnCode'), () => mode === 'paint' ? 'paint' : null);
-$('pnHelp').innerHTML = '外觀只影響樣子，不影響戰鬥數值。<b>顏色</b>：<code>armor</code> 主裝甲、<code>accent</code> 配色、<code>trim</code> 金屬飾條、<code>trim2</code> 紅色細節、<code>frame</code> 骨架、<code>glow</code> 發光、<code>eyes</code> 眼睛、<code>saber</code> 光束軍刀。<b>造型</b>：<code>antenna</code>（"V"、"單角"、"無"）、<code>horn</code> 天線大小（0.6～1.6）、<code>shoulder</code> 肩甲大小（0.8～1.3）、<code>spikes</code> 肩上尖刺、<code>visor</code> 護目鏡、<code>wings</code> 背翼（True／False）、<code>finish</code> 質感（"亮面"、"霧面"、"金屬"）、<code>height</code> 身高（0.92～1.08）、<code>saber_len</code> 光束劍長度（0.7～1.5）、<code>name</code> 機甲名稱。先點下面的範例看看。';
+$('pnHelp').innerHTML = '只改外觀，不影響數值。點範例試試看。<br><b>顏色</b>：armor 主裝甲・accent 配色・trim 飾條・trim2 細節・frame 骨架・glow 發光・eyes 眼睛・saber 光束劍<br><b>造型</b>：antenna（"V"、"單角"、"無"）・horn 天線大小・shoulder 肩甲大小・spikes 尖刺・visor 護目鏡・wings 背翼・finish（"亮面"、"霧面"、"金屬"）・height 身高・saber_len 劍長・name 名稱';
 $('pnEx').innerHTML = PAINT_EX.map((e, i) => `<button class="btn ghost" style="min-height:32px;padding:0 10px;font-size:13px" data-ex="${i}">${esc(e[0])}</button>`).join('');
 $('pnEx').onclick = e => { const b = e.target.closest('[data-ex]'); if (!b) return; $('pnCode').value = PAINT_EX[+b.dataset.ex][1]; $('pnCode').dispatchEvent(new Event('input')); runPaint(); };
 let paintTry = null;
@@ -794,7 +794,7 @@ function runPaint() {
   const was = hero; hero = makeMech(TPL, r.paint); was.dispose(); hangar.add(hero.root); hero.root.position.set(0, 0.14, 0);
   SLOTS.forEach(s => hero.setInstalled(s, S.mods[s] && S.mods[s].rank ? 1 : 0.0));
   if (!Object.keys(ranks()).length) SLOTS.forEach(s => hero.setInstalled(s, 1));
-  $('pnMsg').innerHTML = `<span style="color:var(--ok)">預覽中${r.paint.name ? '：' + esc(r.paint.name) : ''}。滿意就按「套用到我的機甲」。</span>`;
+  $('pnMsg').innerHTML = `<span style="color:var(--ok)">預覽中${r.paint.name ? '：' + esc(r.paint.name) : ''}。</span>`;
   return r;
 }
 $('pnRun').onclick = () => runPaint();
@@ -803,7 +803,7 @@ $('pnSave').onclick = () => {
   S.paint = r.paint; S.paintSrc = $('pnCode').value; saveNow();
   logVersion({ slot: 'paint', kind: 'install', src: S.paintSrc });
   if (Object.keys(ranks()).length) publishLoadout();
-  $('pnMsg').innerHTML = '<span style="color:var(--ok)">外觀已套用，對戰時同學會看到你的新機甲。</span>';
+  $('pnMsg').innerHTML = '<span style="color:var(--ok)">外觀已套用。</span>';
 };
 $('pnClose').onclick = () => { flushTel(); layer('paint', false); rebuildHero(); enterHangar(); };
 
@@ -835,7 +835,7 @@ async function loadEvent(id, quiet) {
   try {
     if (!id) {
       const l = await api('events');
-      if (!l.rows.length) { EV = null; $('evTitle').textContent = '正式賽事'; $('evMsg').textContent = '目前還沒有正式賽事。老師會在課堂上開賽，六個模組都完成的同學都會被排進賽程。'; $('evLive').innerHTML = ''; $('evBrk').innerHTML = ''; return; }
+      if (!l.rows.length) { EV = null; $('evTitle').textContent = '正式賽事'; $('evMsg').textContent = '目前沒有正式賽事。六個模組都完成才能參賽。'; $('evLive').innerHTML = ''; $('evBrk').innerHTML = ''; return; }
       id = l.rows[0].id;
     }
     EV = await api('event?id=' + id); renderEvent();
@@ -846,13 +846,13 @@ function renderEvMsg() {
   const d = EV.event.data, t = serverNow(), me = USER.id;
   let msg = '';
   if (EV.event.status === 'done') msg = d.champion ? `賽事結束，冠軍：<b style="color:var(--or)">${esc(evName(d.champion))}</b>` : '賽事結束';
-  else if (d.next_at && d.next_at > t) { const s = Math.ceil((d.next_at - t) / 1000); msg = `${esc(d.next_label || '下一輪')}：<b style="color:var(--or)">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b> 後鎖定程式並開打。現在是整備時間，可以回機庫修改機甲。`; }
+  else if (d.next_at && d.next_at > t) { const s = Math.ceil((d.next_at - t) / 1000); msg = `${esc(d.next_label || '下一輪')}：<b style="color:var(--or)">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b> 後開打，現在可以修改機甲。`; }
   else msg = d.phase_text ? esc(d.phase_text) : '賽事進行中';
   if (d.players && d.players.includes(me) && EV.event.status === 'done' && d.placements && d.placements[me]) msg += `<br><span style="font-size:14px;color:var(--cy)">你的名次：第 ${d.placements[me]} 名（共 ${d.players.length} 位）</span>`;
   else if (d.players && d.players.includes(me)) {
     const out = (d.out || []).includes(me);
-    msg += `<br><span style="font-size:14px;color:${out ? 'var(--mute)' : 'var(--cy)'}">${out ? '你的機甲已經被淘汰，可以繼續觀戰。' : '你在賽程中，加油！'}</span>`;
-  } else if (EV.event.status !== 'done') msg += '<br><span style="font-size:14px;color:var(--mute)">你沒有在這次的參賽名單裡（開賽時六個模組要都完成）。</span>';
+    msg += `<br><span style="font-size:14px;color:${out ? 'var(--mute)' : 'var(--cy)'}">${out ? '你已淘汰，可以繼續觀戰。' : '你在賽程中，加油！'}</span>`;
+  } else if (EV.event.status !== 'done') msg += '<br><span style="font-size:14px;color:var(--mute)">你不在這次的參賽名單中。</span>';
   $('evMsg').innerHTML = msg;
 }
 function renderEvent() {

@@ -46,7 +46,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 <div id="view"></div>
 
 <!-- 讀取畫面 -->
-<div id="loading"><div style="text-align:center"><div style="font-size:28px;font-weight:700;letter-spacing:.1em">PY MECH LAB</div><div class="bar"><i id="ldBar"></i></div><div id="ldTxt" style="color:var(--mute);font-size:13px;margin-top:10px">正在啟動機庫系統…</div></div></div>
+<div id="loading"><div style="text-align:center"><div style="font-size:28px;font-weight:700;letter-spacing:.1em">PY MECH LAB</div><div class="bar"><i id="ldBar"></i></div><div id="ldTxt" style="color:var(--mute);font-size:13px;margin-top:10px">載入中…</div></div></div>
 
 <!-- 標題 -->
 <style>
@@ -112,7 +112,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 </style>
 <section class="layer" id="hangar">
   <div class="top"><div class="who" id="who"></div><div style="display:flex;gap:8px"><button class="btn ghost" id="statBtn">數值</button><button class="btn ghost" id="helpBtn">玩法說明</button><button class="btn ghost" id="acctBtn">帳號</button></div></div>
-  <div class="pn pe" id="missions"><div class="hd">MISSION</div><div id="chList"></div></div>
+  <div class="pn pe" id="missions"><div class="hd">任務</div><div id="chList"></div></div>
   <div class="pn pe" id="stats"><div class="hd">機體數值</div><div id="statList"></div><div id="rating" style="margin-top:10px;font-size:13px;color:var(--mute)"></div></div>
   <div id="spots"></div>
   <div class="bottom"><button class="btn hot" id="chBtn">章節對戰</button><button class="btn" id="pvpBtn">PVP 天梯</button><button class="btn" id="evBtn">正式賽事</button><button class="btn" id="tacBtn">戰術晶片</button><button class="btn" id="paintBtn">外觀工坊</button><button class="btn ghost" id="simBtn">電腦模擬戰</button><button class="btn ghost" id="cupBtn">練習盃</button></div>
@@ -149,7 +149,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
   <div class="box">
     <div class="pn l pe"><div class="tag" id="tUnit"></div><h2 id="tTitle"></h2><div id="tBrief"></div><div class="hd" style="margin-top:6px">範例測資</div><table id="tEx"></table><div style="font-size:13px;color:var(--mute)" id="tNote"></div></div>
     <div class="pn r pe">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="hd">MODULE TERMINAL ・ 只寫這個函式</div><div style="display:flex;gap:8px"><button class="btn ghost" id="tReset">重來</button><button class="btn ghost" id="tClose">關閉</button></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="hd">只寫這個函式</div><div style="display:flex;gap:8px"><button class="btn ghost" id="tReset">重來</button><button class="btn ghost" id="tClose">關閉</button></div></div>
       <div class="ed"><pre id="tGut">1</pre><textarea id="tCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="模組程式碼"></textarea></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn hot" id="tRun">執行測試</button><button class="btn" id="tInstall" disabled>安裝模組</button></div>
       <div id="termErr"></div>
@@ -226,7 +226,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 </style>
 <section class="layer" id="cup">
   <div class="wrap pe">
-    <div class="head"><h2>練習盃（電腦對手）</h2><p>和 7 位電腦駕駛員打 8 強雙敗淘汰賽，熟悉正式賽制：每場三戰兩勝，輸一場掉進敗部，輸兩場淘汰。練習盃不計成績。點任何一場看 3D 重播。</p><button class="btn ghost" id="cupBack">回機庫</button></div>
+    <div class="head"><h2>練習盃（電腦對手）</h2><p>和 7 台電腦機甲練習淘汰賽，不計成績。</p><button class="btn ghost" id="cupBack">回機庫</button></div>
     <div id="cupMsg"></div>
     <div id="brk"></div>
   </div>
@@ -241,19 +241,15 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 </style>
 <section class="layer" id="help">
   <div class="pn pe">
-    <div class="hd">HOW TO PLAY</div><h2>玩法說明</h2>
+    <h2>玩法說明</h2>
     <ol>
-      <li><b>點機甲身上的發光圓點</b>，打開模組終端機。每個模組只要寫一個指定的函式，對應一個課堂單元的語法。</li>
-      <li><b>執行測試</b>：全部通過才能安裝。評等看兩件事：程式實際跑了幾步（越少越好），以及程式長度（越精簡越好），分成 S、A、B、C。</li>
-      <li><b>評等就是數值</b>：頭部是閃避、武器是攻擊、胸甲是裝甲、AI 核心是反應、背包是能源、推進器是機動。</li>
-      <li><b>章節對戰</b>：裝好這一章的模組後挑戰章節對手，贏了就開下一章。兩台機甲會用各自的程式自動打。</li>
-      <li><b>戰術晶片</b>：全部模組裝好後，可以自己寫整台機甲的戰術函式 <code>tactic(state, m)</code>，呼叫自己寫的模組來決定每一回合的動作。</li>
-      <li><b>PVP 天梯</b>：六個模組都裝好後，機甲會自動上場。按「配對對手」會隨機遇到同學或電腦機甲，贏了加積分。看完重播回來改程式再戰。</li>
-      <li><b>外觀工坊</b>：用 Python 寫 <code>paint(m)</code> 改機甲的顏色、天線、肩甲，同學在對戰時會看到你的機甲。</li>
-      <li><b>正式賽事</b>：老師在課堂上舉辦雙敗淘汰賽，所有機甲完成的同學都會參賽。每一輪開打時鎖定你當下的程式，輪與輪之間有整備時間可以修改；同時段的每一場都能進直播房間觀看。</li>
-      <li>血量一樣時，程式執行步數比較少的一方獲勝。你的每一次測試、修改與打字過程都會被記錄，成為學習歷程的一部分。</li>
+      <li>點機甲身上的<b>發光圓點</b>，寫指定的函式。</li>
+      <li>測試全部通過就能安裝。程式跑的步數越少、寫得越精簡，評等（S、A、B、C）越高，機甲越強。</li>
+      <li>裝好一章的模組，就能挑戰<b>章節對戰</b>。</li>
+      <li>六個模組都裝好後，可以上 <b>PVP 天梯</b>和同學對戰，也能寫<b>戰術晶片</b>、到<b>外觀工坊</b>改造型。</li>
+      <li><b>正式賽事</b>由老師舉辦，每一輪之間可以修改機甲。</li>
     </ol>
-    <p style="font-size:11px;color:var(--mute);margin:8px 0">機甲為本專案原創 Blender 模型。地板與牆面材質取自 Godot TPS Demo（Juan Linietsky、Fernando Miguel Calabró，CC-BY 3.0）。</p>
+    <p style="font-size:11px;color:var(--mute);margin:8px 0">場景材質：Godot TPS Demo（Juan Linietsky、Fernando Miguel Calabró，CC-BY 3.0）</p>
     <div style="text-align:right"><button class="btn hot" id="helpClose">知道了</button></div>
   </div>
 </section>
@@ -261,8 +257,8 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 <!-- 戰術晶片 -->
 <section class="layer" id="tac" style="background:#04060acc">
   <div class="pn pe" style="position:absolute;inset:clamp(8px,4vh,40px) clamp(8px,6vw,90px);padding:16px 18px;display:flex;flex-direction:column;gap:10px">
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><div class="hd">TACTIC CHIP</div><h2 style="margin:2px 0 0;font-size:22px">戰術晶片 <code style="font-size:15px;color:var(--cy)">tactic(state, m)</code></h2></div><div style="display:flex;gap:8px"><button class="btn ghost" id="tacReset">還原預設戰術</button><button class="btn ghost" id="tacClose">關閉</button></div></div>
-    <div style="font-size:14px;color:#c4d0de">每回合呼叫一次，回傳 <code>"forward" "back" "punch" "laser" "shield" "charge"</code> 其中一個。用 <code>m.threat_level(...)</code>、<code>m.choose_weapon(...)</code> 這樣呼叫你寫好的模組；<code>state["memory"]</code> 是你專屬的 dict，放 <code>state["memory"]["say"]</code> 會變成對話框。</div>
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h2 style="margin:2px 0 0;font-size:22px">戰術晶片 <code style="font-size:15px;color:var(--cy)">tactic(state, m)</code></h2></div><div style="display:flex;gap:8px"><button class="btn ghost" id="tacReset">還原預設戰術</button><button class="btn ghost" id="tacClose">關閉</button></div></div>
+    <div style="font-size:14px;color:#c4d0de">每回合回傳一個動作：<code>"forward" "back" "punch" "laser" "shield" "charge"</code>。用 <code>m.threat_level(...)</code> 這樣呼叫你寫好的模組。</div>
     <div class="ed" style="flex:1"><pre id="tacGut">1</pre><textarea id="tacCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="戰術晶片程式碼"></textarea></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn hot" id="tacSave">檢查並裝上晶片</button><span id="tacMsg" style="font-size:14px"></span></div>
   </div>
@@ -279,7 +275,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 .msg{min-height:20px;font-size:14px}.msg.bad{color:#ffb3c0}.msg.ok{color:var(--ok)}
 </style>
 <section class="layer modal" id="acct">
-  <div class="pn pe"><div class="hd">ACCOUNT</div><h2 id="acName"></h2>
+  <div class="pn pe"><h2 id="acName"></h2>
     <div class="fm"><label>目前的密碼<input id="acOld" type="password" autocomplete="current-password"></label><label>新密碼（8 碼以上，英文加數字）<input id="acPw" type="password" autocomplete="new-password"></label><label>再輸入一次新密碼<input id="acPw2" type="password" autocomplete="new-password"></label></div>
     <div class="msg" id="acMsg" role="status"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px"><button class="btn ghost" id="acOut">登出</button><button class="btn ghost" id="acClose">關閉</button><button class="btn hot" id="acSave">儲存</button></div>
@@ -303,7 +299,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 </style>
 <section class="layer full" id="pvp">
   <div class="wrap pe">
-    <div class="head"><h2>PVP 天梯</h2><p>隨機配對同學或電腦機甲，三戰兩勝。贏了加積分、輸了扣分，對手越強加越多。每場都能重播，看完回去改程式再戰。</p><span class="big" id="pvpMe"></span><button class="btn hot" id="pvpGo">配對對手</button><button class="btn ghost" id="pvpBack">回機庫</button></div>
+    <div class="head"><h2>PVP 天梯</h2><p>隨機配對同學或電腦機甲，三戰兩勝，贏了加積分。</p><span class="big" id="pvpMe"></span><button class="btn hot" id="pvpGo">配對對手</button><button class="btn ghost" id="pvpBack">回機庫</button></div>
     <div class="cols"><div class="pn"><div class="hd">排行榜</div><table class="tbl" id="pvpBoard"></table></div><div class="pn"><div class="hd">我的對戰紀錄</div><table class="tbl" id="pvpHist"></table></div></div>
   </div>
 </section>
@@ -318,7 +314,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 </style>
 <section class="layer full" id="events">
   <div class="wrap pe">
-    <div class="head"><h2 id="evTitle">正式賽事</h2><p id="evDesc">老師舉辦的雙敗淘汰賽。每一輪開打時鎖定參賽者當下的程式；輪與輪之間是整備時間，可以回機庫修改機甲。</p><button class="btn ghost" id="evBack">回機庫</button></div>
+    <div class="head"><h2 id="evTitle">正式賽事</h2><p id="evDesc">老師舉辦的淘汰賽，每一輪之間可以回機庫修改機甲。</p><button class="btn ghost" id="evBack">回機庫</button></div>
     <div id="evMsg"></div>
     <div id="evLive"></div>
     <div id="evBrk" style="flex:1;overflow:auto;padding:12px"></div>
@@ -328,7 +324,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 <!-- 外觀工坊 -->
 <section class="layer" id="paint">
   <div class="pn pe" style="position:absolute;right:clamp(8px,2vw,24px);top:clamp(8px,3vh,30px);bottom:clamp(8px,3vh,30px);width:min(600px,calc(100vw - 16px));padding:16px 18px;display:flex;flex-direction:column;gap:10px">
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><div class="hd">PAINT SHOP</div><h2 style="margin:2px 0 0;font-size:22px">外觀工坊 <code style="font-size:15px;color:var(--cy)">paint(m)</code></h2></div><button class="btn ghost" id="pnClose">關閉</button></div>
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h2 style="margin:2px 0 0;font-size:22px">外觀工坊 <code style="font-size:15px;color:var(--cy)">paint(m)</code></h2></div><button class="btn ghost" id="pnClose">關閉</button></div>
     <div style="font-size:13px;color:#c4d0de" id="pnHelp"></div>
     <div id="pnEx" style="display:flex;gap:6px;flex-wrap:wrap"></div>
     <div class="ed" style="flex:1"><pre id="pnGut">1</pre><textarea id="pnCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="外觀程式碼"></textarea></div>
