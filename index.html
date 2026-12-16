@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Python 機甲研究所</title>
+<meta name="claude:search" content="Python 課程用的 3D 機甲程式對戰平台：學生登入後寫指定函式強化機甲，與同學 PVP 對戰並參加老師舉辦的淘汰賽。玩家在機庫裡點機甲的模組槽，於終端機寫指定函式，通過測試就裝上外甲並依程式效率評等強化數值，章節結束後兩台機甲用各自的程式自動對打，最後進行雙敗淘汰賽。畫面是深色科幻機庫與擂台，機甲為原創鋼彈風格。類似程式對戰、機器人程式競賽、機甲整備遊戲。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07090d;--panel:#0e131bcc;--panel2:#141b26;--line:#2a3646;--ink:#e8eef6;--mute:#8a9bb0;--cy:#52f6ff;--or:#ffb020;--red:#ff4d6d;--ok:#4dff9a;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;--hud:"Chakra Petch","Noto Sans TC",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%}
+.layer{position:fixed;inset:0;pointer-events:none;display:none}
+.layer.on{display:block}
+.layer .pe,.layer button,.layer input,.layer textarea,.layer a{pointer-events:auto}
+/* 遊戲風格面板：斜切角 + 細框 */
+.pn{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);position:relative}
+.pn::before{content:"";position:absolute;left:0;top:0;width:40px;height:2px;background:var(--cy)}
+.hd{font-family:var(--hud);font-weight:700;letter-spacing:.08em;color:var(--cy);font-size:12px;text-transform:uppercase}
+.btn{min-height:44px;padding:0 20px;border:1px solid var(--cy);background:#52f6ff14;color:var(--ink);font-family:var(--hud);font-weight:700;letter-spacing:.04em;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:background .15s}
+.btn:hover{background:#52f6ff33}
+.btn.hot{background:var(--or);border-color:var(--or);color:#111}
+.btn.hot:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.ghost{border-color:var(--line);background:#0008}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border:1px solid var(--line);background:#0009;font-family:var(--hud)}
+.rank{font-family:var(--hud);font-weight:700;font-size:15px;width:26px;height:26px;display:inline-grid;place-items:center;border:1px solid}
+.rank.S{color:#ffd23f;border-color:#ffd23f;background:#ffd23f1a}.rank.A{color:var(--cy);border-color:var(--cy);background:#52f6ff14}.rank.B{color:#9fd3a8;border-color:#9fd3a8}.rank.C{color:var(--mute);border-color:var(--mute)}.rank.none{color:#556;border-color:#334}
+#toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:50;pointer-events:none}
+#toast div{background:#0e131bee;border:1px solid var(--cy);padding:10px 18px;font-family:var(--hud);font-weight:600;margin-bottom:8px;animation:tin .25s ease-out}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:60;font-family:var(--hud)}
+#loading .bar{width:min(320px,70vw);height:4px;background:#1b2330;margin-top:14px}
+#loading .bar i{display:block;height:100%;width:0;background:var(--cy);transition:width .3s}
+</style>
+</head>
+<body>
+<div id="view"></div>
+
+<!-- 讀取畫面 -->
+<div id="loading"><div style="text-align:center"><div style="font-size:28px;font-weight:700;letter-spacing:.1em">PY MECH LAB</div><div class="bar"><i id="ldBar"></i></div><div id="ldTxt" style="color:var(--mute);font-size:13px;margin-top:10px">正在啟動機庫系統…</div></div></div>
+
+<!-- 標題 -->
+<style>
+#title .logo{position:absolute;left:clamp(18px,6vw,80px);top:50%;transform:translateY(-50%);max-width:min(520px,88vw)}
+#title h1{margin:0;font:900 clamp(36px,6vw,68px)/1.02 "Noto Sans TC",sans-serif;letter-spacing:.02em;text-shadow:0 4px 30px #000}
+#title h1 b{display:block;font-family:var(--hud);font-size:.42em;color:var(--cy);letter-spacing:.3em;margin-bottom:10px}
+#title p{color:#c4d0de;font-size:16px;margin:16px 0 24px;text-shadow:0 2px 10px #000}
+#title .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#title input{min-height:44px;width:200px;background:#0009;border:1px solid var(--line);padding:0 12px;font-size:16px}
+@media(max-width:700px){#title .logo{top:auto;bottom:28px;transform:none}}
+#title .trow{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:4px;width:100%}
+#title .auth{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:460px}
+#title .auth[hidden]{display:none}
+#title .auth input{width:200px}
+#setupBox input,#resetBox input{width:100%!important}
+#title .note{font-size:13px;color:#aebccd;text-shadow:0 1px 3px #000}#title .note.big{font-size:15px;color:#dbe6f2;width:100%}
+#lgMsg{margin-top:10px;min-height:22px;font-size:14px;color:#ffb3c0;text-shadow:0 1px 3px #000}#lgMsg.ok{color:var(--ok)}
+#title .trow .btn{font-size:14px;padding:8px 16px}
+#title .lnk{background:none;border:0;color:#aebccd;text-shadow:0 1px 3px #000;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:4px}
+#title .lnk:hover{color:var(--ink,#fff)}
+</style>
+<section class="layer" id="title">
+  <div class="logo pe">
+    <h1><b>PY MECH LAB</b>Python<br>機甲研究所</h1>
+    <p>每一段你寫好的程式，都會變成機甲身上的一塊外甲。寫得越精簡、跑得越快，機甲就越強。</p>
+    <form class="auth" id="loginBox" autocomplete="on"><input id="lgId" placeholder="學號" autocomplete="username" aria-label="學號" inputmode="text"><input id="lgPw" type="password" placeholder="密碼" autocomplete="current-password" aria-label="密碼"><button class="btn hot" id="lgBtn" type="submit">登入</button><div class="trow"><button class="lnk" type="button" id="fgOpen">忘記密碼</button><span class="note">第一次登入：密碼就是學號</span></div></form>
+    <form class="auth" id="setupBox" hidden><div class="note big">第一次登入，請先設定新密碼和收信信箱（忘記密碼時會寄重設信到這裡）。</div><input id="suPw" type="password" placeholder="新密碼（8 碼以上，英文加數字）" autocomplete="new-password" aria-label="新密碼"><input id="suPw2" type="password" placeholder="再輸入一次新密碼" autocomplete="new-password" aria-label="再輸入一次新密碼"><input id="suMail" type="email" placeholder="信箱" autocomplete="email" aria-label="信箱"><button class="btn hot" id="suBtn" type="submit">儲存並進入</button></form>
+    <form class="auth" id="resetBox" hidden><div class="note big">設定新密碼</div><input id="rsPw" type="password" placeholder="新密碼（8 碼以上，英文加數字）" autocomplete="new-password" aria-label="新密碼"><input id="rsPw2" type="password" placeholder="再輸入一次新密碼" autocomplete="new-password" aria-label="再輸入一次新密碼"><button class="btn hot" id="rsBtn" type="submit">更新密碼</button></form>
+    <form class="auth" id="forgotBox" hidden><div class="note big">輸入學號，系統會寄重設密碼信到你設定的信箱。</div><input id="fgId" placeholder="學號" aria-label="學號"><button class="btn hot" id="fgSend" type="submit">寄出重設信</button><div class="trow"><button class="lnk" type="button" id="fgBack">回登入</button></div></form>
+    <div class="auth" id="enterBox" hidden><div class="note big" id="hello"></div><button class="btn hot" id="startBtn">進入機庫</button><div class="trow"><button class="lnk" type="button" id="logoutBtn">登出，換別的帳號</button></div></div>
+    <div id="lgMsg" role="status"></div>
+  </div>
+</section>
+
+<!-- 機庫 -->
+<style>
+#hangar .top{position:absolute;left:16px;right:16px;top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#hangar .top .who{font-family:var(--hud);font-size:18px;font-weight:700}
+#hangar .top .who small{display:block;font-size:12px;color:var(--mute);font-weight:500}
+#missions{position:absolute;left:16px;top:76px;width:250px;padding:14px 16px}
+#missions .ch{padding:9px 0;border-top:1px solid var(--line)}
+#missions .ch:first-of-type{border-top:0}
+#missions .ch b{display:block;font-size:15px}
+#missions .ch span{font-size:13px;color:var(--mute)}
+#missions .ch.cur b{color:var(--or)}
+#missions .ch.done b::after{content:"  完成";color:var(--ok);font-size:12px;font-family:var(--hud)}
+#missions .ch.lock{opacity:.4}
+#stats{position:absolute;right:16px;top:76px;width:240px;padding:14px 16px}
+.st{display:grid;grid-template-columns:52px 1fr 26px;gap:8px;align-items:center;margin-top:8px;font-size:13px}
+.st .b{height:8px;background:#1b2330;position:relative;overflow:hidden}
+.st .b i{position:absolute;inset:0;width:0;background:linear-gradient(90deg,#1f8fa0,var(--cy));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+#hangar .bottom{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 24px)}
+.hot-spot em{font-style:normal}.hot-spot .short{display:none}#statBtn{display:none}
+.hdot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy);pointer-events:none}.hdot.todo{background:var(--or);box-shadow:0 0 12px var(--or)}.hdot.lock{background:#3a4556;box-shadow:none}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.hot-spot.L{transform:translate(-100%,-50%);flex-direction:row-reverse}.hot-spot.R{transform:translate(0,-50%)}
+.hot-spot{position:absolute;display:flex;align-items:center;gap:8px;pointer-events:auto;cursor:pointer;background:none;border:0;padding:0}
+.hot-spot i{width:30px;height:30px;border:2px solid var(--cy);border-radius:50%;display:grid;place-items:center;background:#07090dcc;box-shadow:0 0 14px #52f6ff66;position:relative}
+.hot-spot i::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--cy)}
+.hot-spot.lock i{border-color:#445;box-shadow:none}.hot-spot.lock i::after{background:#445}
+.hot-spot.todo i{border-color:var(--or);box-shadow:0 0 16px #ffb02088;animation:pulse 1.4s infinite}.hot-spot.todo i::after{background:var(--or)}
+@keyframes pulse{50%{transform:scale(1.15)}}
+.hot-spot span{font-family:var(--hud);font-size:13px;font-weight:600;background:#07090dcc;border:1px solid var(--line);padding:3px 9px;white-space:nowrap;display:flex;gap:6px;align-items:center}
+@media(max-width:820px){.hot-spot.L{transform:translate(0,-50%);flex-direction:row}.hot-spot.R{transform:translate(-100%,-50%);flex-direction:row-reverse}.hot-spot .full{display:none}.hot-spot .short{display:inline}.hot-spot i{width:24px;height:24px}#statBtn{display:inline-flex}#stats{display:none}#stats.open{display:block;bottom:auto;top:150px;left:16px;right:16px;width:auto;z-index:5}#missions{width:auto;right:16px;top:64px;padding:10px 12px}#missions .ch:not(.cur){display:none}#stats{top:auto;bottom:80px;left:16px;right:auto;width:200px;padding:10px 12px}.hot-spot span{font-size:11px}}
+</style>
+<section class="layer" id="hangar">
+  <div class="top"><div class="who" id="who"></div><div style="display:flex;gap:8px"><button class="btn ghost" id="statBtn">數值</button><button class="btn ghost" id="helpBtn">玩法說明</button><button class="btn ghost" id="acctBtn">帳號</button></div></div>
+  <div class="pn pe" id="missions"><div class="hd">MISSION</div><div id="chList"></div></div>
+  <div class="pn pe" id="stats"><div class="hd">機體數值</div><div id="statList"></div><div id="rating" style="margin-top:10px;font-size:13px;color:var(--mute)"></div></div>
+  <div id="spots"></div>
+  <div class="bottom"><button class="btn hot" id="chBtn">章節對戰</button><button class="btn" id="pvpBtn">PVP 天梯</button><button class="btn" id="evBtn">正式賽事</button><button class="btn" id="tacBtn">戰術晶片</button><button class="btn" id="paintBtn">外觀工坊</button><button class="btn ghost" id="simBtn">電腦模擬戰</button><button class="btn ghost" id="cupBtn">練習盃</button></div>
+</section>
+
+<!-- 終端機 -->
+<style>
+#term{background:#04060acc}
+#term .box{position:absolute;inset:clamp(8px,3vh,36px) clamp(8px,3vw,48px);display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.3fr);gap:14px}
+#term .l,#term .r{padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+#term h2{margin:0;font:700 22px/1.2 "Noto Sans TC",sans-serif}
+#term .tag{font-family:var(--hud);font-size:12px;color:var(--or)}
+#term ul{margin:0;padding-left:18px}#term li{margin:3px 0}
+#term table{border-collapse:collapse;font-size:13px;width:100%}
+#term td,#term th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}
+#term th{color:var(--mute);font-weight:500}
+.ed{display:grid;grid-template-columns:auto minmax(0,1fr);border:1px solid var(--line);background:#05070b;min-height:220px;flex:1 1 260px}
+.ed pre{margin:0;padding:10px 8px 10px 10px;color:#4f5e72;text-align:right;font-size:14px;line-height:1.6;user-select:none;overflow:hidden;border-right:1px solid var(--line);white-space:pre}
+.ed textarea{border:0;outline:0;resize:none;background:transparent;color:#e6f2ff;font-size:14px;line-height:1.6;padding:10px 12px;white-space:pre;overflow:auto;tab-size:4}
+@media(max-width:820px){#term .box{grid-template-columns:minmax(0,1fr);overflow:auto;inset:6px}#term .l,#term .r{overflow:visible}.ed textarea,.ed pre{font-size:16px}}
+#tres{display:grid;gap:4px;font-size:13px;max-height:180px;overflow:auto}
+#tres div{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;padding:4px 8px;background:#0a0e14;border-left:3px solid var(--line)}
+#tres div.ok{border-left-color:var(--ok)}#tres div.bad{border-left-color:var(--red)}
+#tres code{font-size:12px;color:#c9d6e6;overflow-wrap:anywhere}
+#gradeCard{display:none;padding:12px 14px;border:1px solid var(--line);background:#0a0e14;gap:14px;align-items:center}
+#gradeCard.on{display:flex}
+#progBox{border:1px solid #2f5d74;background:#08131b;padding:8px 12px;font-size:14px}#progBox summary{cursor:pointer;color:#cfe9f5}#progBox summary b{color:var(--cy)}
+#gradeCard .big{font:700 56px/1 var(--hud);width:64px;text-align:center}
+.mbar{display:grid;grid-template-columns:70px 1fr 64px;gap:8px;align-items:center;font-size:12px;margin:3px 0}
+.mbar .b{height:6px;background:#1b2330;position:relative}.mbar .b i{position:absolute;left:0;top:0;bottom:0;background:var(--cy)}.mbar .b u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--or)}
+#termErr div{background:#3a1820;border:1px solid #6b2433;color:#ffd5dc;padding:7px 10px;font-size:13px;margin-top:4px}
+</style>
+<section class="layer" id="term">
+  <div class="box">
+    <div class="pn l pe"><div class="tag" id="tUnit"></div><h2 id="tTitle"></h2><div id="tBrief"></div><div class="hd" style="margin-top:6px">範例測資</div><table id="tEx"></table><div style="font-size:13px;color:var(--mute)" id="tNote"></div></div>
+    <div class="pn r pe">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="hd">MODULE TERMINAL ・ 只寫這個函式</div><div style="display:flex;gap:8px"><button class="btn ghost" id="tReset">重來</button><button class="btn ghost" id="tClose">關閉</button></div></div>
+      <div class="ed"><pre id="tGut">1</pre><textarea id="tCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="模組程式碼"></textarea></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn hot" id="tRun">執行測試</button><button class="btn" id="tInstall" disabled>安裝模組</button></div>
+      <div id="termErr"></div>
+      <div id="gradeCard"><div class="big" id="gRank">S</div><div style="flex:1"><div id="gMsg" style="font-weight:700;margin-bottom:4px"></div><div id="gBars"></div></div></div>
+      <details id="progBox" hidden open><summary><b>和上一版比較：</b><span id="progSum"></span></summary><div id="progBody"></div></details>
+      <div id="tres"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 對戰 HUD -->
+<style>
+#battle .top{position:absolute;left:12px;right:12px;top:10px;display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
+.pl{display:grid;gap:5px}.pl.r{text-align:right}
+.pl .nm{font-family:var(--hud);font-weight:700;font-size:17px;display:flex;gap:8px;align-items:baseline}.pl.r .nm{justify-content:flex-end}
+.pl .nm small{font-size:12px;color:var(--mute);font-weight:500}
+.hp{height:14px;background:#000a;border:1px solid #fff3;position:relative;overflow:hidden;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.hp i{position:absolute;inset:0;transform-origin:left;transition:transform .25s}
+.pl.a .hp i{background:linear-gradient(90deg,#1b8fa0,var(--cy))}.pl.b .hp i{background:linear-gradient(270deg,#b8432c,#ff6b4a);transform-origin:right}
+.en{display:flex;gap:2px}.pl.r .en{justify-content:flex-end}
+.en span{width:9px;height:5px;background:#ffffff1a}.en span.on{background:var(--or);box-shadow:0 0 6px #ffb02088}
+.mods{display:flex;gap:3px;flex-wrap:wrap}.pl.r .mods{justify-content:flex-end}
+.mods span{font-size:11px;font-family:var(--hud);padding:1px 6px;border:1px solid #2a3646;color:#55657a;background:#000a;transition:all .15s}
+.mods span.has{color:#9fb3c8}.mods span.use{color:#111;background:var(--cy);border-color:var(--cy);box-shadow:0 0 10px #52f6ff99}
+.pl .cpu{font-size:12px;color:var(--mute);font-family:var(--hud)}
+.mid{text-align:center;font-family:var(--hud)}.mid .sc{font-size:30px;font-weight:700;letter-spacing:.1em}.mid .tn{font-size:12px;color:var(--mute)}
+#battle .ctl{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 20px)}
+.fx{position:absolute;pointer-events:none;font:900 26px var(--hud);transform:translate(-50%,-50%);text-shadow:0 2px 10px #000;animation:up 1s ease-out forwards;white-space:nowrap}
+@keyframes up{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-56px}}
+.bub{position:absolute;transform:translate(-50%,-100%);background:#ffffffee;color:#111;font-size:13px;font-weight:700;padding:4px 10px;white-space:nowrap}
+.act{position:absolute;transform:translate(-50%,0);font:700 13px var(--hud);padding:2px 10px;background:#000c;border:1px solid #fff3;white-space:nowrap}
+#banner{position:absolute;inset:0;display:none;place-items:center}
+#banner.on{display:grid}
+#banner .pn{padding:22px 30px;text-align:center;min-width:min(420px,90vw)}
+#banner h2{margin:0 0 6px;font:900 clamp(26px,5vw,42px)/1.1 "Noto Sans TC",sans-serif}
+#banner p{margin:4px 0;color:#c4d0de}
+#banner .row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.cmp{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;font-size:14px;margin-top:10px;text-align:center}
+.cmp b{font-family:var(--hud);font-size:20px}
+@media(max-width:700px){.pl .nm{font-size:14px}.mods span{font-size:10px;padding:0 4px}.mid .sc{font-size:22px}}
+</style>
+<section class="layer" id="battle">
+  <div class="top">
+    <div class="pl a"><div class="nm" id="nA"></div><div class="hp"><i id="hpA"></i></div><div class="en" id="enA"></div><div class="mods" id="mA"></div><div class="cpu" id="cA"></div></div>
+    <div class="mid"><div class="sc" id="score">0 : 0</div><div class="tn" id="tn"></div></div>
+    <div class="pl b r"><div class="nm" id="nB"></div><div class="hp"><i id="hpB"></i></div><div class="en" id="enB"></div><div class="mods" id="mB"></div><div class="cpu" id="cB"></div></div>
+  </div>
+  <div id="fxLayer"></div>
+  <div class="ctl"><button class="btn ghost" id="bPause">暫停</button><button class="btn ghost" id="bSpeed">速度 1×</button><button class="btn ghost" id="bSkip">跳到結果</button></div>
+  <div id="banner"><div class="pn pe"><div class="hd" id="bnHd"></div><h2 id="bnT"></h2><div id="bnP"></div><div class="row" id="bnRow"></div></div></div>
+</section>
+
+<!-- 淘汰賽 -->
+<style>
+#cup{background:#04060ae6}
+#cup .wrap{position:absolute;inset:16px;display:flex;flex-direction:column;gap:12px}
+#cup .head{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#cup h2{margin:0;font:900 26px/1.1 "Noto Sans TC",sans-serif}
+#cup .head p{margin:0;color:var(--mute);font-size:14px;flex:1 1 300px}
+#brk{flex:1;overflow:auto;padding:12px}
+.lane{display:flex;gap:16px;min-width:max-content;margin-bottom:18px}
+.lane h3{writing-mode:vertical-rl;margin:0;font:700 14px var(--hud);color:var(--mute);letter-spacing:.3em}
+.col{display:flex;flex-direction:column;justify-content:space-around;gap:10px;width:210px}
+.col>small{text-align:center;color:var(--mute);font-family:var(--hud)}
+.mt{border:1px solid var(--line);background:#0e131b;text-align:left;padding:0;width:100%;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.mt:hover{border-color:var(--cy)}
+.mt .r{display:flex;justify-content:space-between;padding:6px 10px;font-size:14px}
+.mt .r+.r{border-top:1px solid var(--line)}
+.mt .r.w{font-weight:700}.mt .r.l{color:var(--mute)}.mt .r.me{background:#52f6ff14}
+.mt .r i{font-style:normal;font-family:var(--hud)}
+.mt .t{font-size:11px;color:var(--mute);padding:3px 10px;background:#0a0e14}
+.mt.wait{opacity:.35}
+#cupMsg{font-family:var(--hud);font-size:16px}
+</style>
+<section class="layer" id="cup">
+  <div class="wrap pe">
+    <div class="head"><h2>練習盃（電腦對手）</h2><p>和 7 位電腦駕駛員打 8 強雙敗淘汰賽，熟悉正式賽制：每場三戰兩勝，輸一場掉進敗部，輸兩場淘汰。練習盃不計成績。點任何一場看 3D 重播。</p><button class="btn ghost" id="cupBack">回機庫</button></div>
+    <div id="cupMsg"></div>
+    <div id="brk"></div>
+  </div>
+</section>
+
+<!-- 說明 -->
+<style>
+#help{background:#04060acc}
+#help .pn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,92vw);max-height:88vh;overflow:auto;padding:20px 24px}
+#help h2{margin:0 0 8px}
+#help ol{padding-left:20px}#help li{margin:6px 0}
+</style>
+<section class="layer" id="help">
+  <div class="pn pe">
+    <div class="hd">HOW TO PLAY</div><h2>玩法說明</h2>
+    <ol>
+      <li><b>點機甲身上的發光圓點</b>，打開模組終端機。每個模組只要寫一個指定的函式，對應一個課堂單元的語法。</li>
+      <li><b>執行測試</b>：全部通過才能安裝。評等看兩件事：程式實際跑了幾步（越少越好），以及程式長度（越精簡越好），分成 S、A、B、C。</li>
+      <li><b>評等就是數值</b>：頭部是閃避、武器是攻擊、胸甲是裝甲、AI 核心是反應、背包是能源、推進器是機動。</li>
+      <li><b>章節對戰</b>：裝好這一章的模組後挑戰章節對手，贏了就開下一章。兩台機甲會用各自的程式自動打。</li>
+      <li><b>戰術晶片</b>：全部模組裝好後，可以自己寫整台機甲的戰術函式 <code>tactic(state, m)</code>，呼叫自己寫的模組來決定每一回合的動作。</li>
+      <li><b>PVP 天梯</b>：六個模組都裝好後，機甲會自動上場。按「配對對手」會隨機遇到同學或電腦機甲，贏了加積分。看完重播回來改程式再戰。</li>
+      <li><b>外觀工坊</b>：用 Python 寫 <code>paint(m)</code> 改機甲的顏色、天線、肩甲，同學在對戰時會看到你的機甲。</li>
+      <li><b>正式賽事</b>：老師在課堂上舉辦雙敗淘汰賽，所有機甲完成的同學都會參賽。每一輪開打時鎖定你當下的程式，輪與輪之間有整備時間可以修改；同時段的每一場都能進直播房間觀看。</li>
+      <li>血量一樣時，程式執行步數比較少的一方獲勝。你的每一次測試、修改與打字過程都會被記錄，成為學習歷程的一部分。</li>
+    </ol>
+    <p style="font-size:11px;color:var(--mute);margin:8px 0">機甲為本專案原創 Blender 模型。地板與牆面材質取自 Godot TPS Demo（Juan Linietsky、Fernando Miguel Calabró，CC-BY 3.0）。</p>
+    <div style="text-align:right"><button class="btn hot" id="helpClose">知道了</button></div>
+  </div>
+</section>
+
+<!-- 戰術晶片 -->
+<section class="layer" id="tac" style="background:#04060acc">
+  <div class="pn pe" style="position:absolute;inset:clamp(8px,4vh,40px) clamp(8px,6vw,90px);padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><div class="hd">TACTIC CHIP</div><h2 style="margin:2px 0 0;font-size:22px">戰術晶片 <code style="font-size:15px;color:var(--cy)">tactic(state, m)</code></h2></div><div style="display:flex;gap:8px"><button class="btn ghost" id="tacReset">還原預設戰術</button><button class="btn ghost" id="tacClose">關閉</button></div></div>
+    <div style="font-size:14px;color:#c4d0de">每回合呼叫一次，回傳 <code>"forward" "back" "punch" "laser" "shield" "charge"</code> 其中一個。用 <code>m.threat_level(...)</code>、<code>m.choose_weapon(...)</code> 這樣呼叫你寫好的模組；<code>state["memory"]</code> 是你專屬的 dict，放 <code>state["memory"]["say"]</code> 會變成對話框。</div>
+    <div class="ed" style="flex:1"><pre id="tacGut">1</pre><textarea id="tacCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="戰術晶片程式碼"></textarea></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn hot" id="tacSave">檢查並裝上晶片</button><span id="tacMsg" style="font-size:14px"></span></div>
+  </div>
+</section>
+
+
+<!-- 帳號 -->
+<style>
+.modal{background:#04060acc}
+.modal>.pn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,92vw);max-height:90vh;overflow:auto;padding:20px 24px}
+.modal h2{margin:2px 0 10px}
+.fm{display:grid;gap:10px}.fm label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.fm input{min-height:42px;background:#0009;border:1px solid var(--line);padding:0 12px;font-size:15px}
+.msg{min-height:20px;font-size:14px}.msg.bad{color:#ffb3c0}.msg.ok{color:var(--ok)}
+</style>
+<section class="layer modal" id="acct">
+  <div class="pn pe"><div class="hd">ACCOUNT</div><h2 id="acName"></h2>
+    <div class="fm"><label>目前的密碼<input id="acOld" type="password" autocomplete="current-password"></label><label>新密碼（8 碼以上，英文加數字）<input id="acPw" type="password" autocomplete="new-password"></label><label>再輸入一次新密碼<input id="acPw2" type="password" autocomplete="new-password"></label><label>收信信箱（忘記密碼時用）<input id="acMail" type="email" autocomplete="email"></label></div>
+    <div class="msg" id="acMsg" role="status"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px"><button class="btn ghost" id="acTest">寄測試信</button><button class="btn ghost" id="acOut">登出</button><button class="btn ghost" id="acClose">關閉</button><button class="btn hot" id="acSave">儲存</button></div>
+  </div>
+</section>
+
+<!-- PVP -->
+<style>
+.full{background:#04060ae6}
+.full .wrap{position:absolute;inset:16px;display:flex;flex-direction:column;gap:12px}
+.full .head{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.full h2{margin:0;font:900 26px/1.1 "Noto Sans TC",sans-serif}
+.full .head p{margin:0;color:var(--mute);font-size:14px;flex:1 1 300px}
+.cols{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px;min-height:0}
+.cols>.pn{padding:12px 14px;overflow:auto}
+@media(max-width:820px){.cols{grid-template-columns:1fr}}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl td,.tbl th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}.tbl th{color:var(--mute);font-weight:500;font-size:12px}
+.tbl tr.me{background:#52f6ff14}.tbl .num{text-align:right;font-family:var(--hud)}
+.win{color:var(--ok)}.lose{color:#ff8fa3}
+.big{font-family:var(--hud);font-size:20px;font-weight:700}
+</style>
+<section class="layer full" id="pvp">
+  <div class="wrap pe">
+    <div class="head"><h2>PVP 天梯</h2><p>隨機配對同學或電腦機甲，三戰兩勝。贏了加積分、輸了扣分，對手越強加越多。每場都能重播，看完回去改程式再戰。</p><span class="big" id="pvpMe"></span><button class="btn hot" id="pvpGo">配對對手</button><button class="btn ghost" id="pvpBack">回機庫</button></div>
+    <div class="cols"><div class="pn"><div class="hd">排行榜</div><table class="tbl" id="pvpBoard"></table></div><div class="pn"><div class="hd">我的對戰紀錄</div><table class="tbl" id="pvpHist"></table></div></div>
+  </div>
+</section>
+
+<!-- 正式賽事 -->
+<style>
+#evLive{display:flex;gap:10px;flex-wrap:wrap}
+.room{border:1px solid var(--red);background:#ff4d6d14;padding:8px 12px;text-align:left;min-width:200px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.room b{display:block}.room small{color:var(--mute)}.room .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:6px;animation:pulse 1s infinite}
+.mt.live{border-color:var(--red)}.mt.mine{box-shadow:inset 3px 0 0 var(--or)}
+#evMsg{font-family:var(--hud);font-size:16px}
+</style>
+<section class="layer full" id="events">
+  <div class="wrap pe">
+    <div class="head"><h2 id="evTitle">正式賽事</h2><p id="evDesc">老師舉辦的雙敗淘汰賽。每一輪開打時鎖定參賽者當下的程式；輪與輪之間是整備時間，可以回機庫修改機甲。</p><button class="btn ghost" id="evBack">回機庫</button></div>
+    <div id="evMsg"></div>
+    <div id="evLive"></div>
+    <div id="evBrk" style="flex:1;overflow:auto;padding:12px"></div>
+  </div>
+</section>
+
+<!-- 外觀工坊 -->
+<section class="layer" id="paint">
+  <div class="pn pe" style="position:absolute;right:clamp(8px,2vw,24px);top:clamp(8px,3vh,30px);bottom:clamp(8px,3vh,30px);width:min(600px,calc(100vw - 16px));padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><div class="hd">PAINT SHOP</div><h2 style="margin:2px 0 0;font-size:22px">外觀工坊 <code style="font-size:15px;color:var(--cy)">paint(m)</code></h2></div><button class="btn ghost" id="pnClose">關閉</button></div>
+    <div style="font-size:13px;color:#c4d0de" id="pnHelp"></div>
+    <div id="pnEx" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    <div class="ed" style="flex:1"><pre id="pnGut">1</pre><textarea id="pnCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="外觀程式碼"></textarea></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" id="pnRun">預覽</button><button class="btn hot" id="pnSave">套用到我的機甲</button><span id="pnMsg" style="font-size:14px"></span></div>
+  </div>
+</section>
+
+<div id="toast"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python 機甲研究所｜教師後台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0d12;--p:#111722;--p2:#18202d;--line:#273244;--ink:#e6edf5;--mute:#8d9cb0;--cy:#52f6ff;--or:#ffb020;--red:#ff6b81;--ok:#4dff9a;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Noto Sans TC",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line);background:#0d121a;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{margin:0;font:700 18px "Chakra Petch","Noto Sans TC";letter-spacing:.04em}
+header h1 b{color:var(--cy)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:1px solid transparent;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--mute)}
+nav button.on{border-color:var(--cy);color:var(--ink);background:#52f6ff14}
+.sp{flex:1}
+main{padding:18px 20px;max-width:1500px;margin:0 auto}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--p);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:17px}.card h3{margin:14px 0 8px;font-size:15px}
+.btn{border:1px solid var(--cy);background:#52f6ff14;padding:7px 14px;border-radius:7px;cursor:pointer}
+.btn:hover{background:#52f6ff2a}.btn.hot{background:var(--or);border-color:var(--or);color:#111;font-weight:700}.btn.ghost{border-color:var(--line);background:none}.btn.danger{border-color:var(--red);color:var(--red);background:none}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+input,select{background:#0b1018;border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--mute);font-size:12.5px;position:sticky;top:57px;background:var(--p);cursor:pointer;white-space:nowrap}
+tr:hover td{background:#ffffff06}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.rk{display:inline-block;width:20px;text-align:center;font:700 12px "Chakra Petch";border:1px solid #334;margin-right:2px;color:#556}
+.rk.S{color:#ffd23f;border-color:#ffd23f}.rk.A{color:var(--cy);border-color:var(--cy)}.rk.B{color:#9fd3a8;border-color:#9fd3a8}.rk.C{color:var(--mute);border-color:var(--mute)}.rk.X{color:var(--red);border-color:var(--red)}
+.rk.v{box-shadow:0 2px 0 var(--ok)}
+.flag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;background:#ff6b8122;color:#ffb3c0;margin:1px 2px;white-space:nowrap}
+.flag.warn{background:#ffb02022;color:#ffd28a}
+.mute{color:var(--mute)}
+.mono,pre,code{font-family:var(--mono)}
+pre{background:#070a0f;border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow:auto;max-height:300px;margin:6px 0;font-size:12.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.ver{border:1px solid var(--line);border-radius:8px;margin:6px 0;background:var(--p2)}
+.ver>summary{padding:6px 10px;cursor:pointer;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ver>div{padding:4px 10px 10px}
+.kpi{display:flex;gap:18px;flex-wrap:wrap}.kpi div{min-width:110px}.kpi b{display:block;font:700 22px "Chakra Petch"}
+#login{max-width:380px;margin:12vh auto}#login input{width:100%;margin:6px 0}
+.msg{min-height:20px}.msg.bad{color:var(--red)}.msg.ok{color:var(--ok)}
+.match{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:4px 8px;margin:3px;min-width:180px;background:var(--p2);vertical-align:top}
+.match.live{border-color:var(--red)}.match.done{opacity:.8}.match .w{font-weight:700;color:var(--ok)}
+.lanes{overflow:auto;white-space:nowrap}.rcol{display:inline-block;vertical-align:top;margin-right:8px;white-space:normal;width:200px}.rcol>small{display:block;color:var(--mute);margin-bottom:4px}
+.bar{height:6px;background:#1b2330;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--cy)}
+</style>
+</head>
+<body>
+<header><h1><b>PY MECH LAB</b> 教師後台</h1><nav id="nav"></nav><span class="sp"></span><span id="who" class="mute"></span><a href="/" class="btn ghost" style="text-decoration:none">學生畫面</a><button class="btn ghost" id="out">登出</button></header>
+<main>
+  <div id="login" class="card" hidden><h2>教師登入</h2><input id="lid" placeholder="帳號" autocomplete="username"><input id="lpw" type="password" placeholder="密碼" autocomplete="current-password"><div class="row" style="margin-top:6px"><button class="btn hot" id="lgo">登入</button></div><div class="msg bad" id="lmsg"></div><p class="mute">第一次登入請先到 <a href="/" style="color:var(--cy)">學生畫面</a> 設定新密碼與信箱，再回來這裡。</p></div>
+
+  <section class="tab" id="t-students">
+    <div class="card"><div class="row"><h2 style="margin:0">學生總覽</h2><span class="sp"></span><input id="q" placeholder="搜尋姓名或學號"><select id="grp"><option value="">全部組別</option><option>數學組</option><option>資訊組</option></select><button class="btn" id="verifyAll">驗算全班評等</button><button class="btn ghost" id="reload">重新整理</button></div>
+      <div class="kpi" id="kpi" style="margin-top:12px"></div><div id="vmsg" class="msg"></div></div>
+    <div class="card" style="overflow:auto"><table id="stbl"></table>
+      <p class="mute" style="font-size:12.5px">模組評等底下有綠線＝老師端已驗算過。<span class="flag">大量貼上</span>貼上的字數超過自己打的字；<span class="flag warn">打字很少</span>已安裝模組但幾乎沒有在終端機打字。這些只代表「值得看一下過程」，不能證明使用 AI。</p></div>
+  </section>
+
+  <section class="tab" id="t-detail"><div id="detail"><div class="card mute">從學生總覽點「歷程」查看個別學生。</div></div></section>
+
+  <section class="tab" id="t-events">
+    <div class="card"><div class="row"><h2 style="margin:0">正式淘汰賽</h2><span class="sp"></span><button class="btn hot" id="evNew">建立新賽事</button></div>
+      <p class="mute">雙敗淘汰：輸一場掉到敗部、輸兩場出局，敗部冠軍在總決賽贏了要加賽一場。開賽時 6 個模組都完成的同學會被列入名單，依 PVP 積分排種子。每一輪開打的瞬間鎖定學生當下的程式（由這台電腦重新驗算評等並計算對戰），輪與輪之間是整備時間。<b style="color:var(--or)">比賽進行時請保持這個頁面開著。</b></p>
+      <div id="evList"></div></div>
+    <div id="evHost"></div>
+  </section>
+
+  <section class="tab" id="t-grades">
+    <div class="card"><h2>期末成績</h2>
+      <div class="row" id="wts"></div>
+      <div class="row" style="margin-top:8px"><label>計入的淘汰賽 <select id="gEv"></select></label><button class="btn" id="gCalc">重新計算</button><button class="btn hot" id="gCsv">匯出 Excel（CSV）</button><span class="msg" id="gmsg"></span></div>
+      <details style="margin-top:10px"><summary class="mute" style="cursor:pointer">各項怎麼算</summary><ul class="mute" style="margin:6px 0">
+        <li><b>模組</b>：六個模組的評等平均（S 100、A 85、B 70、C 55、沒裝 0）。有驗算時用驗算結果。</li>
+        <li><b>歷程</b>：自己打字的比例（打字 ÷（打字＋貼上），達 70% 得滿分）占 50；專注寫程式的時間（累計 120 分鐘滿分）占 25；執行測試的次數（40 次滿分）占 25。</li>
+        <li><b>PVP</b>：對戰場數（20 場滿分）占 50；積分在全班的百分位占 50。</li>
+        <li><b>淘汰賽</b>：冠軍 100，最後一名 60，依名次等距；沒參賽 0。</li>
+        <li><b>創意</b>：自己改寫戰術晶片 60、自訂外觀 40。</li>
+        <li><b>教師調整</b>：每位學生可以另外加減分（例如課堂表現），會直接加在總分上。</li></ul></details>
+    </div>
+    <div class="card" style="overflow:auto"><table id="gtbl"></table></div>
+  </section>
+
+  <section class="tab" id="t-admin">
+    <div class="card"><h2>教師帳號</h2><table id="ttbl"></table>
+      <h3>新增教師</h3><div class="row"><input id="nlogin" placeholder="帳號（英數字）"><input id="nname" placeholder="姓名"><input id="nmail" placeholder="信箱（可不填）"><button class="btn hot" id="nadd">建立</button></div><div class="msg" id="nmsg"></div>
+      <p class="mute">建立後會顯示一組初始密碼，請交給老師；第一次登入要先改密碼、設定信箱。</p></div>
+    <div class="card"><h2>匯入學生名單</h2><p class="mute">上傳學校名單 Excel（欄位：姓名、學號、電子郵件信箱、系所、分組）。已存在的學號只更新姓名與系所。新學生的初始密碼是學號。</p>
+      <div class="row"><input type="file" id="xfile" accept=".xlsx,.xls,.csv"><input id="xgrp" placeholder="組別（例如 數學組）"><button class="btn" id="ximp">匯入</button></div><div class="msg" id="xmsg"></div></div>
+  </section>
+</main>
+<script type="module" src="teacher.js"></script>
+</body>
+</html>
