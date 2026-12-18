@@ -57,6 +57,7 @@ body{font-size:15px}
 header h1{font:700 19px "Noto Sans TC"}header h1 span{color:var(--mute);font-weight:500;margin-left:6px}
 nav button{font-size:15.5px;padding:8px 16px;color:var(--ink)}
 .btn.big{padding:12px 26px;font-size:17px;border-radius:9px}
+body:not(.admin) .adm{display:none!important}
 .kpi.big{margin:0 0 14px}.kpi.big div{background:var(--p);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:150px}.kpi.big b{font-size:28px}
 .fold>summary{cursor:pointer;color:var(--mute);font-weight:500}.fold[open]>summary{margin-bottom:10px}
 .prog{display:flex;align-items:center;gap:8px}.prog .bar{width:90px}.ok-chip{font-size:12px;padding:1px 8px;border-radius:10px;background:#4dff9a22;color:var(--ok);white-space:nowrap}
@@ -67,21 +68,26 @@ nav button{font-size:15.5px;padding:8px 16px;color:var(--ink)}
 #drawer{position:fixed;inset:0;background:#000a;z-index:20;display:flex;justify-content:flex-end}#drawer[hidden]{display:none}
 #drawer .dbox{width:min(980px,100%);height:100%;overflow:auto;background:var(--bg);border-left:1px solid var(--line);padding:16px 20px}
 .tot{font:700 18px "Chakra Petch";color:var(--ink)}td.sub{color:var(--mute);font-size:13px}
+#clsBox{display:flex;align-items:center;gap:6px;color:var(--mute)}#clsBox select{font-size:15px;color:var(--ink)}#clsBox b{color:var(--ink)}
+.dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-bottom:14px}.dash .card{margin:0}
+.hb{display:grid;grid-template-columns:92px 1fr 34px;gap:8px;align-items:center;margin:5px 0;font-size:13.5px}.hb .t{height:16px;background:#1b2330;border-radius:4px;overflow:hidden;display:flex}.hb .t i{display:block;height:100%}.hb span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin-top:8px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.days{display:flex;align-items:flex-end;gap:4px;height:130px;margin-top:6px}.days div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute)}.days div i{display:block;width:100%;background:var(--cy);border-radius:3px 3px 0 0;min-height:1px}.days div b{font-weight:500;color:var(--ink);font-size:11.5px}
+.care h4{margin:10px 0 4px;font-size:14px}.care h4:first-of-type{margin-top:0}.care a{color:var(--ink);text-decoration:none;border-bottom:1px dotted var(--mute);margin-right:10px;cursor:pointer;white-space:nowrap;display:inline-block;line-height:1.9}
+.top5 li{margin:3px 0}.top5 span{color:var(--mute);margin-left:6px}
 </style>
 </head>
 <body>
-<header><h1>Python 機甲研究所<span>教師後台</span></h1><nav id="nav"></nav><span class="sp"></span><span id="who" class="mute"></span><a href="/" class="btn ghost" style="text-decoration:none">學生畫面</a><button class="btn ghost" id="out">登出</button></header>
+<header><h1>Python 機甲研究所<span>教師後台</span></h1><span id="clsBox"></span><nav id="nav"></nav><span class="sp"></span><span id="who" class="mute"></span><a href="/" class="btn ghost" style="text-decoration:none">學生畫面</a><button class="btn ghost" id="out">登出</button></header>
 <main>
   <div id="login" class="card" hidden><h2>教師登入</h2><input id="lid" placeholder="帳號" autocomplete="username"><input id="lpw" type="password" placeholder="密碼" autocomplete="current-password"><div class="row" style="margin-top:6px"><button class="btn hot" id="lgo">登入</button></div><div class="msg bad" id="lmsg"></div><p class="mute">第一次登入請先到 <a href="/" style="color:var(--cy)">學生畫面</a> 設定新密碼，再回來這裡。</p></div>
 
   <section class="tab" id="t-students">
     <div class="kpi big" id="kpi"></div>
+    <div class="dash" id="dash"></div>
     <div class="card" style="overflow:auto"><div class="row" style="margin-bottom:10px"><input id="q" placeholder="找學生：輸入姓名或學號" style="width:260px"><select id="grp"><option value="">全部組別</option><option>數學組</option><option>資訊組</option></select><span class="sp"></span><button class="btn ghost sm" id="reload">重新整理</button></div>
       <table id="stbl"></table>
       <p class="mute" style="font-size:13px">點學生那一列可以看他寫程式的過程。<span class="flag">建議看看過程</span>表示貼上的字比自己打的多，或幾乎沒有打字；只是提醒，不能證明使用 AI。</p></div>
-    <details class="card fold"><summary>匯入學生名單</summary>
-      <p class="mute">上傳學校名單 Excel（欄位：姓名、學號、系所、分組）。新學生的帳號和初始密碼都是學號；已經有的學號只會更新資料。</p>
-      <div class="row"><input type="file" id="xfile" accept=".xlsx,.xls,.csv"><input id="xgrp" placeholder="組別（例如 數學組，可不填）"><button class="btn" id="ximp">匯入</button></div><div class="msg" id="xmsg"></div></details>
   </section>
 
   <section class="tab" id="t-events">
@@ -92,9 +98,9 @@ nav button{font-size:15.5px;padding:8px 16px;color:var(--ink)}
   <section class="tab" id="t-grades">
     <div class="card"><div class="row"><div><h2 style="margin:0">期末成績</h2><div class="mute" id="gInfo" style="margin-top:4px"></div></div><span class="sp"></span><button class="btn hot big" id="gCsv">下載成績（Excel）</button></div><div class="msg" id="gmsg" style="margin-top:6px"></div></div>
     <div class="card" style="overflow:auto"><table id="gtbl"></table><p class="mute" style="font-size:13px">「加減分」可以填課堂表現等額外分數（例如 3 或 -5），填完會自動儲存並加進總分。</p></div>
-    <details class="card fold"><summary>進階：配分比例與計算方式</summary>
-      <div class="row" id="wts"></div>
-      <div class="row" style="margin-top:10px"><label>淘汰賽成績採用 <select id="gEv"></select></label></div>
+    <details class="card fold"><summary id="gFoldT">成績怎麼算</summary>
+      <div class="row adm" id="wts"></div>
+      <div class="row adm" style="margin-top:10px"><label>淘汰賽成績採用 <select id="gEv"></select></label></div>
       <ul class="mute" style="margin:10px 0 0">
         <li><b>模組</b>：六個模組的評等平均（S 100、A 85、B 70、C 55、沒裝 0），以老師端重新核對的結果為準。</li>
         <li><b>歷程</b>：自己打字的比例（達 70% 滿分）占 50；專心寫程式的時間（120 分鐘滿分）占 25；執行測試次數（40 次滿分）占 25。</li>
@@ -104,6 +110,10 @@ nav button{font-size:15.5px;padding:8px 16px;color:var(--ink)}
   </section>
 
   <section class="tab" id="t-admin">
+    <div class="card"><h2>班級</h2><p class="mute">每個班級指定一位授課老師；老師登入後只會看到自己班級的學生、比賽和成績。</p><table id="ctbl"></table>
+      <h3>新增班級</h3><div class="row"><input id="cname" placeholder="班級名稱（例如 115-2）"><select id="cteach"></select><label><input type="checkbox" id="call"> 把目前所有學生加進來</label><button class="btn hot" id="cadd">建立</button></div><div class="msg" id="cmsg"></div></div>
+    <div class="card"><h2>匯入學生名單</h2><p class="mute">上傳學校名單 Excel（欄位：姓名、學號、系所、分組），學生會加進選好的班級。新學生的帳號和初始密碼都是學號；已經有的學號只會更新資料。</p>
+      <div class="row"><select id="xcls"></select><input type="file" id="xfile" accept=".xlsx,.xls,.csv"><input id="xgrp" placeholder="組別（例如 數學組，可不填）"><button class="btn" id="ximp">匯入</button></div><div class="msg" id="xmsg"></div></div>
     <div class="card"><h2>教師帳號</h2><table id="ttbl"></table>
       <h3>新增教師</h3><div class="row"><input id="nlogin" placeholder="帳號（英數字）"><input id="nname" placeholder="姓名"><button class="btn hot" id="nadd">建立</button></div><div class="msg" id="nmsg"></div>
       <p class="mute">建立後會顯示一組初始密碼，請交給老師；第一次登入要先改密碼。</p></div>
