@@ -111,8 +111,8 @@ body:not(.admin) .adm{display:none!important}
   </section>
 
   <section class="tab" id="t-admin">
-    <div class="card"><h2>班級</h2><p class="mute">每個班級指定一位授課老師；老師登入後只會看到自己班級的學生、比賽和成績。</p><table id="ctbl"></table>
-      <h3>新增班級</h3><div class="row"><input id="cname" placeholder="班級名稱（例如 115-2）"><select id="cteach"></select><label><input type="checkbox" id="call"> 把目前所有學生加進來</label><button class="btn hot" id="cadd">建立</button></div><div class="msg" id="cmsg"></div></div>
+    <div class="card"><h2>班級</h2><p class="mute">班級依學年度分組（例如 115-1 的數學組、資訊組），每個班級指定一位授課老師；老師登入後只會看到自己班級的學生、比賽和成績。</p><table id="ctbl"></table>
+      <h3>新增班級</h3><div class="row"><input id="cterm" placeholder="學年度（例如 116-1）" style="width:150px"><input id="cname" placeholder="班級名稱（例如 數學組）"><select id="cteach"></select><label><input type="checkbox" id="call"> 把目前所有學生加進來</label><button class="btn hot" id="cadd">建立</button></div><div class="msg" id="cmsg"></div></div>
     <div class="card"><h2>匯入學生名單</h2><p class="mute">上傳學校名單 Excel（欄位：姓名、學號、系所、分組），學生會加進選好的班級。新學生的帳號和初始密碼都是學號；已經有的學號只會更新資料。</p>
       <div class="row"><select id="xcls"></select><input type="file" id="xfile" accept=".xlsx,.xls,.csv"><input id="xgrp" placeholder="組別（例如 數學組，可不填）"><button class="btn" id="ximp">匯入</button></div><div class="msg" id="xmsg"></div></div>
     <div class="card"><h2>教師帳號</h2><table id="ttbl"></table>

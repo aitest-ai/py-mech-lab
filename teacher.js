@@ -12,7 +12,9 @@ const fmt = t => { if (!t) return '–'; const d = new Date(t); return `${d.getM
 const mins = ms => Math.round((ms || 0) / 60000);
 let ME = null, DATA = null, PY = null, CLASSES = [], CUR = 0, IS_ADMIN = false;
 const cq = (p, k = '?') => CUR ? `${p}${k}class=${CUR}` : p;
-const curName = () => (CLASSES.find(c => c.id === CUR) || {}).name || '全部學生';
+const clsLabel = c => c ? ((c.term ? c.term + ' ' : '') + c.name) : '全部學生';
+const curCls = () => CLASSES.find(c => c.id === CUR);
+const curName = () => clsLabel(curCls());
 
 /* ---------- 登入與分頁 ---------- */
 const TABS = [['students', '① 班級儀表板'], ['events', '② 淘汰賽'], ['grades', '③ 期末成績']];
@@ -33,8 +35,8 @@ async function loadClasses() {
   CLASSES = (await api('t/classes')).rows;
   let saved = 0; try { saved = +localStorage.getItem('pml.cls') || 0; } catch (e) { }
   CUR = CLASSES.some(c => c.id === saved) ? saved : (IS_ADMIN && saved === -1 ? 0 : (CLASSES[0] ? CLASSES[0].id : 0));
-  const opts = CLASSES.map(c => `<option value="${c.id}" ${c.id === CUR ? 'selected' : ''}>${esc(c.name)}${IS_ADMIN && c.teacher ? '（' + esc(c.teacher) + '）' : ''}</option>`).join('') + (IS_ADMIN ? `<option value="0" ${CUR ? '' : 'selected'}>全部學生</option>` : '');
-  $('clsBox').innerHTML = CLASSES.length > 1 || IS_ADMIN ? `班級 <select id="cls">${opts}</select>` : CLASSES.length ? `班級 <b>${esc(CLASSES[0].name)}</b>` : '';
+  const opts = CLASSES.map(c => `<option value="${c.id}" ${c.id === CUR ? 'selected' : ''}>${esc(clsLabel(c))}${IS_ADMIN && c.teacher ? '（' + esc(c.teacher) + '）' : ''}</option>`).join('') + (IS_ADMIN ? `<option value="0" ${CUR ? '' : 'selected'}>全部學生</option>` : '');
+  $('clsBox').innerHTML = CLASSES.length > 1 || IS_ADMIN ? `班級 <select id="cls">${opts}</select>` : CLASSES.length ? `班級 <b>${esc(clsLabel(CLASSES[0]))}</b>` : '';
   if ($('cls')) $('cls').onchange = async e => { CUR = +e.target.value; try { localStorage.setItem('pml.cls', CUR || -1); } catch (er) { } VERIFIED = false; if (!(HOST && HOST.status === 'running')) HOST = null; await loadStudents(); const on = document.querySelector('#nav button.on'); tab(on ? on.dataset.t : 'students'); };
 }
 $('lgo').onclick = async () => { try { const d = await api('login', { login: $('lid').value.trim(), pw: $('lpw').value }); token.set(d.token); init(); } catch (e) { $('lmsg').textContent = e.message; } };
@@ -270,17 +272,22 @@ async function showEvents() { // 進行中的比賽優先；否則顯示「舉�
   if (HOST && HOST.status === 'done' && HOST.keep) return renderHost();
   renderNew();
 }
-let EV_ALL = false;
+let EV_SCOPE = 'cls';
 async function renderNew(keepTime) {
   HOST = null; $('evHost').dataset.key = ''; $('evHost').innerHTML = '<div class="card">載入中…</div>';
-  const [mine, every] = await Promise.all([CUR ? api(cq('t/ready')) : null, api('t/ready?all=1')]);
-  if (!mine) EV_ALL = true;
-  const r = EV_ALL ? every : mine;
-  const scopeBox = mine ? `<p class="step" style="margin-top:4px">誰要參加？</p><div class="scope">
-      <label class="${EV_ALL ? '' : 'on'}"><input type="radio" name="escope" value="cls" ${EV_ALL ? '' : 'checked'}><b>${esc(curName())} 自己比</b><span>${mine.rows.length} 位同學的機甲已完成</span></label>
-      <label class="${EV_ALL ? 'on' : ''}"><input type="radio" name="escope" value="all" ${EV_ALL ? 'checked' : ''}><b>全部學生一起比</b><span>${every.rows.length} 位同學的機甲已完成（包含其他班級）</span></label></div>`
-    : `<p class="step">全部學生一起比：<b>${every.rows.length}</b> 位同學的機甲已完成。</p>`;
-  const bindScope = () => document.querySelectorAll('[name=escope]').forEach(x => x.onchange = () => { EV_ALL = x.value === 'all'; renderNew(+$('etotal').value); });
+  const cc = curCls(), term = cc && cc.term, termN = term ? CLASSES.filter(c => c.term === term).length : 0;
+  const [mine, sameTerm, every] = await Promise.all([CUR ? api(cq('t/ready')) : null, term ? api('t/ready?term=' + encodeURIComponent(term)) : null, api('t/ready?all=1')]);
+  const opts = [];
+  if (mine) opts.push(['cls', `${esc(curName())} 自己比`, `${mine.rows.length} 位同學的機甲已完成`, mine]);
+  if (sameTerm && (IS_ADMIN || termN > 1 || sameTerm.rows.length > (mine ? mine.rows.length : 0))) opts.push(['term', `${esc(term)} 全部班級一起比`, `${sameTerm.rows.length} 位同學的機甲已完成`, sameTerm]);
+  const last = opts.length ? opts[opts.length - 1][3] : null;
+  if (!last || every.rows.length > last.rows.length) opts.push(['all', term ? '全部學生一起比（包含其他學年度的學長姐）' : '全部學生一起比', `${every.rows.length} 位同學的機甲已完成`, every]);
+  if (!opts.some(o => o[0] === EV_SCOPE)) EV_SCOPE = opts[0][0];
+  const r = opts.find(o => o[0] === EV_SCOPE)[3];
+  const scopeBox = opts.length > 1 ? `<p class="step" style="margin-top:4px">誰要參加？</p><div class="scope">${opts.map(([k, t1, t2]) => `<label class="${k === EV_SCOPE ? 'on' : ''}"><input type="radio" name="escope" value="${k}" ${k === EV_SCOPE ? 'checked' : ''}><b>${t1}</b><span>${t2}</span></label>`).join('')}</div>`
+    : `<p class="step">${opts[0][1]}：<b>${r.rows.length}</b> 位同學的機甲已完成。</p>`;
+  const bindScope = () => document.querySelectorAll('[name=escope]').forEach(x => x.onchange = () => { EV_SCOPE = x.value; renderNew($('etotal') ? +$('etotal').value : 0); });
+  const scopeText = (opts.find(o => o[0] === EV_SCOPE)[1]).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
   if (r.rows.length < 2) { $('evHost').innerHTML = `<div class="card"><h2>舉辦淘汰賽</h2>${scopeBox}<p class="step">目前只有 <b>${r.rows.length}</b> 位同學的機甲完成（六個模組都裝好），至少要 2 位才能比賽。</p><p class="mute">可以在「① 班級儀表板」看誰已經可以比賽。</p></div>`; bindScope(); return; }
   let total = keepTime || 120;
   $('evHost').innerHTML = `<div class="card"><h2>舉辦淘汰賽</h2>
@@ -318,13 +325,13 @@ async function renderNew(keepTime) {
   $('ecreate').onclick = async () => {
     const p = plan(); if (!p) return alert('請先確認上面的紅字。');
     const pick = players(), first = Math.max(0, +$('efirst').value || 0);
-    if (!confirm(`開始「${$('enm').value || '淘汰賽'}」？\n\n${EV_ALL ? '全部學生一起比，' : curName() + ' 自己比，'}${pick.length} 位同學參加，${first ? first + ' 分鐘後' : '馬上'}開打第一輪，大約 ${p.end} 結束。\n比賽進行時請不要關掉這個頁面。`)) return;
+    if (!confirm(`開始「${$('enm').value || '淘汰賽'}」？\n\n${scopeText}，${pick.length} 位同學參加，${first ? first + ' 分鐘後' : '馬上'}開打第一輪，大約 ${p.end} 結束。\n比賽進行時請不要關掉這個頁面。`)) return;
     $('ecreate').disabled = true;
     const players_ = pick.map(c => +c.value), names = Object.fromEntries(pick.map(c => [c.value, c.dataset.n]));
     const B = buildBracket(players_), prep = Math.max(0, +$('eprep').value || 0);
     const budget = !$('efixed').checked ? { end_at: serverNow() + Math.max(10, +$('etotal').value || 120) * 60000 } : null;
     const st = { players: players_, names, B, res: {}, wave: 0, prep, budget, playedMs: 0, rounds: B.rounds, next_at: serverNow() + first * 60000, next_label: '第 1 輪', out: [] };
-    const { id } = await api('t/event', { name: $('enm').value || '淘汰賽', data: pub(st), class_id: EV_ALL ? null : CUR || null, all: EV_ALL });
+    const { id } = await api('t/event', { name: $('enm').value || '淘汰賽', data: pub(st), class_id: EV_SCOPE === 'cls' ? CUR || null : null, all: EV_SCOPE !== 'cls' });
     HOST = { id, name: $('enm').value || '淘汰賽', st, status: 'running' };
     await saveHost(); await pushMatches(Object.values(B.M).map(m => ({ mkey: m.k, label: m.label }))); settleAndPush();
     loadEvents(); hostLoop();
@@ -517,17 +524,18 @@ async function loadAdmin() {
   const [r, c] = await Promise.all([api('a/teachers'), api('t/classes')]); CLASSES = c.rows;
   const teachers = r.rows.filter(u => u.role === 'teacher' && u.active);
   const tsel = (sel, id) => `<select ${id ? `data-ct="${id}"` : 'id="cteach"'}><option value="">（還沒指定老師）</option>${teachers.map(u => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>`;
-  $('ctbl').innerHTML = `<tr><th>班級名稱</th><th>授課老師</th><th class="num">學生</th><th></th></tr>` + (CLASSES.map(k => `<tr><td><input value="${esc(k.name)}" data-cn="${k.id}" style="width:180px"></td><td>${tsel(k.teacher_id, k.id)}</td><td class="num">${k.n}</td><td><button class="btn sm" data-cs="${k.id}">儲存</button></td></tr>`).join('') || '<tr><td colspan="4" class="mute">還沒有班級。</td></tr>');
+  $('ctbl').innerHTML = `<tr><th>學年度</th><th>班級名稱</th><th>授課老師</th><th class="num">學生</th><th></th></tr>` + (CLASSES.map(k => `<tr><td><input value="${esc(k.term || '')}" data-cterm="${k.id}" style="width:90px" placeholder="例如 115-1"></td><td><input value="${esc(k.name)}" data-cn="${k.id}" style="width:180px"></td><td>${tsel(k.teacher_id, k.id)}</td><td class="num">${k.n}</td><td><button class="btn sm" data-cs="${k.id}">儲存</button></td></tr>`).join('') || '<tr><td colspan="5" class="mute">還沒有班級。</td></tr>');
+  if (!$('cterm').value) $('cterm').value = (CLASSES.map(c => c.term).filter(Boolean).sort().pop()) || '';
   $('cteach').outerHTML = tsel(null);
-  $('xcls').innerHTML = CLASSES.map(k => `<option value="${k.id}" ${k.id === CUR ? 'selected' : ''}>匯入到 ${esc(k.name)}</option>`).join('') + '<option value="">不加入班級</option>';
+  $('xcls').innerHTML = CLASSES.map(k => `<option value="${k.id}" ${k.id === CUR ? 'selected' : ''}>匯入到 ${esc(clsLabel(k))}</option>`).join('') + '<option value="">不加入班級</option>';
   $('ttbl').innerHTML = `<tr><th>帳號</th><th>姓名</th><th>身分</th><th>最近上線</th><th></th></tr>` + r.rows.map(u => `<tr><td class="mono">${esc(u.login)}</td><td>${esc(u.name)}</td><td>${u.role === 'admin' ? '管理員' : '教師'}</td><td>${fmt(u.last_seen)}</td><td>${u.role === 'teacher' ? `<button class="btn sm ghost" data-act="${u.id}" data-v="${u.active ? 0 : 1}">${u.active ? '停用' : '啟用'}</button>` : ''}</td></tr>`).join('');
 }
 $('ctbl').onclick = async e => {
   const b = e.target.closest('[data-cs]'); if (!b) return; const id = +b.dataset.cs;
-  try { await api('a/class', { id, name: document.querySelector(`[data-cn="${id}"]`).value, teacher_id: +document.querySelector(`[data-ct="${id}"]`).value || null }); $('cmsg').className = 'msg ok'; $('cmsg').textContent = '已儲存'; await loadClasses(); loadAdmin(); } catch (er) { $('cmsg').className = 'msg bad'; $('cmsg').textContent = er.message; }
+  try { await api('a/class', { id, term: document.querySelector(`[data-cterm="${id}"]`).value, name: document.querySelector(`[data-cn="${id}"]`).value, teacher_id: +document.querySelector(`[data-ct="${id}"]`).value || null }); $('cmsg').className = 'msg ok'; $('cmsg').textContent = '已儲存'; await loadClasses(); loadAdmin(); } catch (er) { $('cmsg').className = 'msg bad'; $('cmsg').textContent = er.message; }
 };
 $('cadd').onclick = async () => {
-  try { await api('a/class', { name: $('cname').value, teacher_id: +$('cteach').value || null, all_students: $('call').checked }); $('cname').value = ''; $('call').checked = false; $('cmsg').className = 'msg ok'; $('cmsg').textContent = '班級已建立'; await loadClasses(); loadAdmin(); } catch (er) { $('cmsg').className = 'msg bad'; $('cmsg').textContent = er.message; }
+  try { await api('a/class', { term: $('cterm').value, name: $('cname').value, teacher_id: +$('cteach').value || null, all_students: $('call').checked }); $('cname').value = ''; $('call').checked = false; $('cmsg').className = 'msg ok'; $('cmsg').textContent = '班級已建立'; await loadClasses(); loadAdmin(); } catch (er) { $('cmsg').className = 'msg bad'; $('cmsg').textContent = er.message; }
 };
 $('ttbl').onclick = async e => { const b = e.target.closest('[data-act]'); if (!b) return; await api('a/teacher/active', { id: +b.dataset.act, active: +b.dataset.v }); loadAdmin(); };
 $('nadd').onclick = async () => {
