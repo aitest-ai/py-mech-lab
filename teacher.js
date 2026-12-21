@@ -12,6 +12,8 @@ const fmt = t => { if (!t) return '–'; const d = new Date(t); return `${d.getM
 const mins = ms => Math.round((ms || 0) / 60000);
 let ME = null, DATA = null, PY = null, CLASSES = [], CUR = 0, IS_ADMIN = false;
 const cq = (p, k = '?') => CUR ? `${p}${k}class=${CUR}` : p;
+const isDemo = u => /^demo-/i.test((u && u.login) || ''); // 示範帳號：功能和學生一樣，但不參加淘汰賽
+const noDemo = d => d && { ...d, rows: d.rows.filter(x => !isDemo(x)) };
 const clsLabel = c => c ? ((c.term ? c.term + ' ' : '') + c.name) : '全部學生';
 const curCls = () => CLASSES.find(c => c.id === CUR);
 const curName = () => clsLabel(curCls());
@@ -72,7 +74,7 @@ function renderStudents() {
   const all = Object.values(AG);
   const th = (k, n, c = '') => `<th data-k="${k}" class="${c}">${n}${sortK === k ? (sortD > 0 ? ' ▲' : ' ▼') : ''}</th>`;
   $('stbl').innerHTML = `<tr>${th('login', '學號')}${th('name', '姓名')}${th('mods', '機甲進度')}${th('rating', 'PVP 積分', 'num')}${th('time', '寫程式（分鐘）', 'num')}${th('seen', '最近上線')}<th>提醒</th><th></th></tr>` +
-    rows.map(x => { const n = SLOTS.filter(s => x.mods[s]).length; return `<tr data-d="${x.u.id}" style="cursor:pointer"><td class="mono">${esc(x.u.login)}</td><td>${esc(x.u.name)}${x.u.must_change ? ' <span class="mute">（還沒登入過）</span>' : ''}</td>
+    rows.map(x => { const n = SLOTS.filter(s => x.mods[s]).length; return `<tr data-d="${x.u.id}" style="cursor:pointer"><td class="mono">${esc(x.u.login)}</td><td>${esc(x.u.name)}${isDemo(x.u) ? ' <span class="ok-chip" style="background:#52f6ff22;color:var(--cy)">示範帳號・不參加淘汰賽</span>' : ''}${x.u.must_change ? ' <span class="mute">（還沒登入過）</span>' : ''}</td>
       <td><div class="prog"><div class="bar"><i style="width:${n / 6 * 100}%"></i></div><span>${n}/6</span>${x.lo && x.lo.ready ? '<span class="ok-chip">可以比賽</span>' : ''}</div></td>
       <td class="num">${x.lo && x.lo.ready ? Math.round(x.lo.rating) : '–'}</td><td class="num">${mins(x.tel.ms)}</td>
       <td class="mute">${fmt(x.u.last_seen)}</td><td>${x.flags.length ? '<span class="flag">建議看看過程</span>' : ''}</td>
@@ -276,7 +278,7 @@ let EV_SCOPE = 'cls';
 async function renderNew(keepTime) {
   HOST = null; $('evHost').dataset.key = ''; $('evHost').innerHTML = '<div class="card">載入中…</div>';
   const cc = curCls(), term = cc && cc.term, termN = term ? CLASSES.filter(c => c.term === term).length : 0;
-  const [mine, sameTerm, every] = await Promise.all([CUR ? api(cq('t/ready')) : null, term ? api('t/ready?term=' + encodeURIComponent(term)) : null, api('t/ready?all=1')]);
+  const [mine, sameTerm, every] = (await Promise.all([CUR ? api(cq('t/ready')) : null, term ? api('t/ready?term=' + encodeURIComponent(term)) : null, api('t/ready?all=1')])).map(noDemo);
   const opts = [];
   if (mine) opts.push(['cls', `${esc(curName())} 自己比`, `${mine.rows.length} 位同學的機甲已完成`, mine]);
   if (sameTerm && (IS_ADMIN || termN > 1 || sameTerm.rows.length > (mine ? mine.rows.length : 0))) opts.push(['term', `${esc(term)} 全部班級一起比`, `${sameTerm.rows.length} 位同學的機甲已完成`, sameTerm]);
