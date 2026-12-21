@@ -186,7 +186,7 @@ function buildBracket(players) { // players：依種子排好的 user id
   for (let r = 1; r <= LR; r++) {
     const key = 'L' + r, label = r === LR ? '敗部決賽' : `敗部第 ${r} 輪`; rounds.push({ key, label });
     if (r === 1) { const cnt = P / 4; for (let j = 1; j <= cnt; j++) add(`L1-${j}`, cnt > 1 ? `${label} ${j}` : label, { l: `W1-${2 * j - 1}` }, { l: `W1-${2 * j}` }); continue; }
-    const k = Math.floor(r / 2), cnt = P / 2 ** (k + 1);
+    const k = Math.floor(r / 2), cnt = P / 2 ** (k + 1 + r % 2);
     for (let j = 1; j <= cnt; j++) {
       if (r % 2 === 0) add(`L${r}-${j}`, cnt > 1 ? `${label} ${j}` : label, { w: `L${r - 1}-${j}` }, { l: `W${k + 1}-${cnt + 1 - j}` });
       else add(`L${r}-${j}`, cnt > 1 ? `${label} ${j}` : label, { w: `L${r - 1}-${2 * j - 1}` }, { w: `L${r - 1}-${2 * j}` });
@@ -195,8 +195,18 @@ function buildBracket(players) { // players：依種子排好的 user id
   rounds.push({ key: 'G1', label: '總決賽' }, { key: 'G2', label: '總決賽加賽' });
   add('G1-1', '總決賽', { w: `W${R}-1` }, LR ? { w: `L${LR}-1` } : { l: `W${R}-1` });
   add('G2-1', '總決賽加賽', { w: 'G1-1', side: 0 }, { w: 'G1-1', side: 1 });
+  // 依實際人數標出真的會打的場次（real），輪次與場次的編號只算這些
+  const W = {}, L = {}, has = s => s.seed ? s.seed <= N : s.w ? W[s.w] : L[s.l];
+  Object.values(M).forEach(m => { const a = has(m.A), b = has(m.B); m.real = !!(a && b); W[m.k] = !!(a || b); L[m.k] = m.real; });
+  let ln = 0;
+  rounds.forEach(r => {
+    const ms = Object.values(M).filter(m => m.real && m.k.split('-')[0] === r.key); if (!ms.length) return;
+    if (r.key[0] === 'L') { ln++; if (r.label !== '敗部決賽') r.label = `敗部第 ${ln} 輪`; }
+    ms.forEach((m, i) => { m.label = ms.length > 1 ? `${r.label} ${i + 1}` : r.label; });
+  });
   return { size: P, rounds, M };
 }
+const shown = (st, m) => { const x = st.res[m.k]; if (x) return !x.bye && !x.void; return m.real !== false && (m.k !== 'G2-1' || !!st.res['G1-1']); }; // 賽程表只列真的會打的場次
 const BYE = -1;
 function resolve(st, src) { // 回傳 user id、BYE，或 null（還沒決定）
   if (src.seed) return st.players[src.seed - 1] ?? BYE;
@@ -335,7 +345,7 @@ async function renderNew(keepTime) {
     const st = { players: players_, names, B, res: {}, wave: 0, prep, budget, playedMs: 0, rounds: B.rounds, next_at: serverNow() + first * 60000, next_label: '第 1 輪', out: [] };
     const { id } = await api('t/event', { name: $('enm').value || '淘汰賽', data: pub(st), class_id: EV_SCOPE === 'cls' ? CUR || null : null, all: EV_SCOPE !== 'cls' });
     HOST = { id, name: $('enm').value || '淘汰賽', st, status: 'running' };
-    await saveHost(); await pushMatches(Object.values(B.M).map(m => ({ mkey: m.k, label: m.label }))); settleAndPush();
+    await saveHost(); await pushMatches(Object.values(B.M).filter(m => m.real).map(m => ({ mkey: m.k, label: m.label }))); settleAndPush();
     loadEvents(); hostLoop();
   };
 }
@@ -344,7 +354,7 @@ async function saveHost() { await api('t/event', { id: HOST.id, name: HOST.name,
 async function pushMatches(rows) { for (let i = 0; i < rows.length; i += 4) await api('t/matches', { event: HOST.id, rows: rows.slice(i, i + 4) }); }
 async function settleAndPush() { // 輪空直接晉級，並把已決定的對手寫上賽程
   const st = HOST.st; settle(st);
-  const rows = Object.values(st.B.M).map(m => { const r = st.res[m.k]; const a = r ? r.a : resolve(st, m.A), b = r ? r.b : resolve(st, m.B); return { mkey: m.k, label: m.label, a: a > 0 ? a : null, b: b > 0 ? b : null, winner: r && (r.bye || r.void) ? (r.win === r.a ? 0 : 1) : undefined }; })
+  const rows = Object.values(st.B.M).filter(m => m.real !== false).map(m => { const r = st.res[m.k]; const a = r ? r.a : resolve(st, m.A), b = r ? r.b : resolve(st, m.B); return { mkey: m.k, label: m.label, a: a > 0 ? a : null, b: b > 0 ? b : null, winner: r && (r.bye || r.void) ? (r.win === r.a ? 0 : 1) : undefined }; })
     .filter(x => x.a || x.b);
   await pushMatches(rows);
 }
@@ -419,9 +429,9 @@ async function finishEvent() {
 function renderHost() {
   if (!HOST) return; const st = HOST.st, t = serverNow();
   const lane = pre => st.rounds.filter(r => r.key[0] === pre).map(r => {
-    const ms = Object.values(st.B.M).filter(m => m.k.split('-')[0] === r.key);
+    const ms = Object.values(st.B.M).filter(m => m.k.split('-')[0] === r.key && shown(st, m));
     if (!ms.length) return '';
-    return `<div class="rcol"><small>${esc(r.label)}</small>${ms.map(m => { const x = st.res[m.k], a = x ? x.a : resolve(st, m.A), b = x ? x.b : resolve(st, m.B); const nm = v => v == null ? '待定' : v === BYE ? '輪空' : esc(st.names[v]); return `<div class="match ${x ? 'done' : ''}"><div class="${x && x.win === a ? 'w' : ''}">${nm(a)}</div><div class="${x && x.win === b ? 'w' : ''}">${nm(b)}</div><div class="mute" style="font-size:11px">${esc(m.label)}${x && x.void ? '（不需要）' : x && x.bye ? '（輪空）' : ''}${x && !x.bye && !x.void ? ` <a href="/?watch=${HOST.id}:${m.k}" target="_blank" style="color:var(--cy)">觀看</a>` : ''}</div></div>`; }).join('')}</div>`;
+    return `<div class="rcol"><small>${esc(r.label)}</small>${ms.map(m => { const x = st.res[m.k], a = x ? x.a : resolve(st, m.A), b = x ? x.b : resolve(st, m.B); const nm = v => v == null ? '待定' : v === BYE ? '輪空' : esc(st.names[v]); return `<div class="match ${x ? 'done' : ''}"><div class="${x && x.win === a ? 'w' : ''}">${nm(a)}</div><div class="${x && x.win === b ? 'w' : ''}">${nm(b)}</div><div class="mute" style="font-size:11px">${esc(m.label)}${x ? ` <a href="/?watch=${HOST.id}:${m.k}" target="_blank" style="color:var(--cy)">觀看</a>` : ''}</div></div>`; }).join('')}</div>`;
   }).join('');
   const cd = st.next_at ? Math.max(0, Math.ceil((st.next_at - t) / 1000)) : null;
   const live2 = st.busyUntil && t < st.busyUntil, run = HOST.status === 'running';

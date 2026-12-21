@@ -900,6 +900,8 @@ async function loadEvent(id, quiet) {
   } catch (e) { if (!quiet) toast(e.message, 4000); }
 }
 const evName = id => (EV && EV.event.data.names && EV.event.data.names[id]) || (id ? '#' + id : '輪空');
+// 正在打（還沒播完）的選手：結果還不能透露
+const evBusy = () => { const t = serverNow(), o = new Set(); EV.matches.forEach(m => { if (m.start_at && t < m.start_at + (m.dur || 0)) { o.add(m.a); o.add(m.b); } }); return o; };
 function renderEvMsg() {
   const d = EV.event.data, t = serverNow(), me = USER.id;
   let msg = '';
@@ -908,8 +910,8 @@ function renderEvMsg() {
   else msg = d.phase_text ? esc(d.phase_text) : '賽事進行中';
   if (d.players && d.players.includes(me) && EV.event.status === 'done' && d.placements && d.placements[me]) msg += `<br><span style="font-size:14px;color:var(--cy)">你的名次：第 ${d.placements[me]} 名（共 ${d.players.length} 位）</span>`;
   else if (d.players && d.players.includes(me)) {
-    const out = (d.out || []).includes(me);
-    msg += `<br><span style="font-size:14px;color:${out ? 'var(--mute)' : 'var(--cy)'}">${out ? '你已淘汰，可以繼續觀戰。' : '你在賽程中，加油！'}</span>`;
+    const out = (d.out || []).includes(me) && !evBusy().has(me);
+    msg += `<br><span style="font-size:14px;color:${out ? 'var(--mute)' : 'var(--cy)'}">${out ? '你已淘汰，可以繼續觀戰。' : (EV.matches.filter(m => m.mkey.startsWith('W1-')).every(m => m.a && m.b) && !EV.matches.some(m => (m.a === me || m.b === me) && (m.mkey.startsWith('W1-') || m.start_at)) ? '你第一輪直接晉級，從第 2 輪開始打。' : '你在賽程中，加油！')}</span>`;
   } else if (EV.event.status !== 'done') msg += '<br><span style="font-size:14px;color:var(--mute)">你不在這次的參賽名單中。</span>';
   $('evMsg').innerHTML = msg; $('evAward').hidden = !(EV.event.status === 'done' && d.placements);
 }
@@ -917,16 +919,17 @@ function renderEvent() {
   const ev = EV.event, d = ev.data, t = serverNow(), me = USER.id;
   $('evTitle').textContent = ev.name;
   renderEvMsg();
-  const live = EV.matches.filter(m => m.start_at && m.start_at <= t + 15000 && t < m.start_at + (m.dur || 0) && m.a && m.b);
+  const live = EV.matches.filter(m => m.start_at && m.start_at <= t + 15000 && t < m.start_at + (m.dur || 0) && m.a && m.b).sort((x, y) => (x.mkey[0] === y.mkey[0] ? x.mkey.localeCompare(y.mkey, undefined, { numeric: true }) : 'WLG'.indexOf(x.mkey[0]) - 'WLG'.indexOf(y.mkey[0])));
   $('evLive').innerHTML = live.map(m => `<button class="room" data-k="${esc(m.mkey)}"><b><span class="dot"></span>${esc(m.label)}${m.start_at > t ? '（即將開打）' : '・直播中'}</b><small>${esc(evName(m.a))} vs ${esc(evName(m.b))}</small></button>`).join('');
-  const by = {}; EV.matches.forEach(m => { const r = m.mkey.split('-')[0]; (by[r] = by[r] || []).push(m); });
+  const busy = evBusy(), hide = (m, id) => !m.start_at && busy.has(id) ? null : id;
+  const by = {}; EV.matches.filter(m => m.start_at || (m.winner == null && (m.mkey !== 'G2-1' || (m.a && !busy.has(m.a))))).forEach(m => { // 只畫真的會打的場次（輪空、不用打的加賽不畫）
+    const r = m.mkey.split('-')[0]; (by[r] = by[r] || []).push(m); });
   const card = m => {
-    const skip = !m.start_at && m.a && m.b && m.winner != null; // 沒打的總決賽加賽（不需要）
-    const done = m.winner != null && !skip, isLive = live.includes(m), mine = m.a === me || m.b === me;
-    const row = (id, side) => `<div class="r ${done ? (m.winner === side ? 'w' : 'l') : ''} ${id === me ? 'me' : ''}"><span>${esc(id ? evName(id) : (done || m.a || m.b ? '輪空' : '待定'))}</span><i>${done ? (m.winner === side ? '勝' : '') : ''}</i></div>`;
-    return `<button class="mt ${isLive ? 'live' : ''} ${mine ? 'mine' : ''} ${!m.start_at ? 'wait' : ''}" data-k="${esc(m.mkey)}">${row(m.a, 0)}${row(m.b, 1)}<div class="t">${esc(m.label)}${skip ? '（不需要）' : ''}${isLive ? '・● 直播' : ''}</div></button>`;
+    const done = m.winner != null, isLive = live.includes(m), pa = hide(m, m.a), pb = hide(m, m.b), mine = pa === me || pb === me;
+    const row = (id, side) => `<div class="r ${done ? (m.winner === side ? 'w' : 'l') : ''} ${id === me ? 'me' : ''}"><span>${esc(id ? evName(id) : '待定')}</span><i>${done ? (m.winner === side ? '勝' : '') : ''}</i></div>`;
+    return `<button class="mt ${isLive ? 'live' : ''} ${mine ? 'mine' : ''} ${!m.start_at ? 'wait' : ''}" data-k="${esc(m.mkey)}">${row(pa, 0)}${row(pb, 1)}<div class="t">${esc(m.label)}${isLive ? '・● 直播' : ''}</div></button>`;
   };
-  const lane = (title, keys) => keys.length ? `<div class="lane"><h3>${title}</h3>${keys.map(k => `<div class="col"><small>${esc((d.rounds || []).find(r => r.key === k)?.label || k)}</small>${by[k].sort((a, b) => a.mkey.localeCompare(b.mkey, undefined, { numeric: true })).map(card).join('')}</div>`).join('')}</div>` : '';
+  const lane = (title, keys) => keys.length ? `<div class="lane"><h3>${title}</h3>${keys.map(k => `<div class="col"><small>${esc((d.rounds || []).find(r => r.key === k)?.label || k)}</small><div>${by[k].sort((a, b) => a.mkey.localeCompare(b.mkey, undefined, { numeric: true })).map(card).join('')}</div></div>`).join('')}</div>` : '';
   const ks = Object.keys(by).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   $('evBrk').innerHTML = lane('勝部', ks.filter(k => k[0] === 'W')) + lane('敗部', ks.filter(k => k[0] === 'L')) + lane('決賽', ks.filter(k => k[0] === 'G'));
 }
@@ -936,7 +939,7 @@ $('events').onclick = e => { const b = e.target.closest('[data-k]'); if (b && EV
 async function watchMatch(eid, k) {
   const m0 = EV && EV.matches.find(m => m.mkey === k);
   if (!m0 || !m0.start_at) return toast('這場還沒排定時間');
-  if (!m0.a || !m0.b) return toast('這場是輪空，直接晉級');
+  if (!m0.a || !m0.b) return toast('對手還沒決定');
   if (m0.start_at > serverNow() + 15000) return toast('這場還沒開始');
   try {
     const d = await api(`event/match?id=${eid}&k=${encodeURIComponent(k)}`), m = d.match, R0 = m.result;
