@@ -70,6 +70,18 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 #awMe:empty{display:none}
 #awEnd div{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:820px){#awEnd{top:auto;height:46vh}}
+
+.tacBody{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,460px);gap:14px;min-height:0}
+.tacBody.nohelp{grid-template-columns:minmax(0,1fr)}.tacBody.nohelp .tacHelp{display:none}
+.tacMain{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+.tacHelp{overflow:auto;background:#0008;border:1px solid var(--line);border-radius:8px;padding:6px 12px 12px;font-size:13.5px;line-height:1.6;color:#d6e0ea}
+.tacHelp details{border-bottom:1px solid var(--line);padding:6px 0}.tacHelp summary{cursor:pointer;font-weight:700;color:var(--cy);font-size:14.5px;padding:2px 0}
+.tacHelp ul{margin:6px 0;padding-left:18px}.tacHelp li{margin:3px 0}.tacHelp code{color:#ffd28a;font-size:12.5px}
+.tacHelp .tt{width:100%;border-collapse:collapse;margin:6px 0}.tacHelp .tt td,.tacHelp .tt th{border-bottom:1px solid #ffffff14;padding:4px 6px;vertical-align:top;text-align:left}.tacHelp .tt th{color:var(--mute);font-weight:500;font-size:12px}
+.tacHelp .tt td:first-child{white-space:nowrap}
+.tacHelp .tn{color:var(--mute);margin:6px 0}.tacHelp .tx{background:#000a;border:1px solid var(--line);border-radius:6px;padding:8px;font:12.5px/1.5 ui-monospace,Consolas,monospace;overflow:auto;white-space:pre;color:#cfe3f5}
+.tacHelp .md{margin:8px 0;padding:6px 8px;background:#ffffff06;border-radius:6px}.tacHelp .md b{color:#fff}
+@media(max-width:900px){.tacBody{grid-template-columns:1fr}.tacBody:not(.nohelp) .tacMain{display:none}}
 </style>
 </head>
 <body>
@@ -286,11 +298,102 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 
 <!-- 戰術晶片 -->
 <section class="layer" id="tac" style="background:#04060acc">
-  <div class="pn pe" style="position:absolute;inset:clamp(8px,4vh,40px) clamp(8px,6vw,90px);padding:16px 18px;display:flex;flex-direction:column;gap:10px">
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h2 style="margin:2px 0 0;font-size:22px">戰術晶片 <code style="font-size:15px;color:var(--cy)">tactic(state, m)</code></h2></div><div style="display:flex;gap:8px"><button class="btn ghost" id="tacReset">還原預設戰術</button><button class="btn ghost" id="tacClose">關閉</button></div></div>
-    <div style="font-size:14px;color:#c4d0de">每回合回傳一個動作：<code>"forward" "back" "punch" "laser" "shield" "charge"</code>。用 <code>m.threat_level(...)</code> 這樣呼叫你寫好的模組。</div>
-    <div class="ed" style="flex:1"><pre id="tacGut">1</pre><textarea id="tacCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="戰術晶片程式碼"></textarea></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn hot" id="tacSave">檢查並裝上晶片</button><span id="tacMsg" style="font-size:14px"></span></div>
+  <div class="pn pe" style="position:absolute;inset:clamp(8px,4vh,40px) clamp(8px,4vw,60px);padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h2 style="margin:2px 0 0;font-size:22px">戰術晶片 <code style="font-size:15px;color:var(--cy)">tactic(state, m)</code></h2></div><div style="display:flex;gap:8px"><button class="btn ghost" id="tacHelpBtn">規則說明</button><button class="btn ghost" id="tacReset">還原預設戰術</button><button class="btn ghost" id="tacClose">關閉</button></div></div>
+    <div class="tacBody" id="tacBody">
+      <div class="tacMain">
+        <div style="font-size:14px;color:#c4d0de">每回合回傳一個動作：<code>"forward" "back" "punch" "laser" "shield" "charge" "idle"</code>。用 <code>m.threat_level(...)</code> 這樣呼叫你寫好的模組。完整規則看右邊的「規則說明」。</div>
+        <div class="ed" style="flex:1"><pre id="tacGut">1</pre><textarea id="tacCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="戰術晶片程式碼"></textarea></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn hot" id="tacSave">檢查並裝上晶片</button><span id="tacMsg" style="font-size:14px"></span></div>
+      </div>
+<aside class="tacHelp" id="tacHelp">
+<details open><summary>1. 晶片怎麼運作</summary>
+<ul><li>每回合系統會呼叫一次 <code>tactic(state, m)</code>，你回傳一個動作字串。雙方同時決定，<b>先移動、再攻擊</b>。</li>
+<li>戰場是一條 0～10 的直線，開局一台在 2、一台在 8。</li>
+<li>一場 <b>3 局 2 勝</b>，第 2 局交換起始位置。每局最多 <b>50 回合</b>。</li>
+<li><code>state</code> 是這回合的戰況，<code>m</code> 是你裝好的六個模組，用 <code>m.函式名(...)</code> 呼叫。</li></ul></details>
+
+<details open><summary>2. 六個動作</summary>
+<table class="tt"><tr><th>回傳</th><th>能量</th><th>效果</th></tr>
+<tr><td><code>"forward"</code></td><td>0</td><td>朝對手走 1 格。不能穿過對手，也不能站同一格。</td></tr>
+<tr><td><code>"back"</code></td><td>0</td><td>往後退 1 格，最遠到 0 或 10。</td></tr>
+<tr><td><code>"punch"</code></td><td>1</td><td>光束軍刀。移動後距離 2 格以內才打得到，傷害 10～14。對手剛好用 <code>"shield"</code> 會被格擋：對手不受傷，你反受 6 點傷害。</td></tr>
+<tr><td><code>"laser"</code></td><td>3</td><td>光束步槍。距離 3 格以上傷害 13～17；2 格以內只有 6～9。對手用 <code>"shield"</code> 就完全擋掉。</td></tr>
+<tr><td><code>"shield"</code></td><td>1 起</td><td>擋下雷射、格擋軍刀。連續使用每次多花 1（1、2、3…），換別的動作就重置；這回合要花多少看 <code>state["shield_cost"]</code>。</td></tr>
+<tr><td><code>"charge"</code></td><td>0</td><td>充能：能量 +2（加上自然回復共 +3）。但這回合被打中，傷害變<b>兩倍</b>。</td></tr>
+<tr><td><code>"idle"</code></td><td>0</td><td>什麼都不做。</td></tr></table></details>
+
+<details><summary>3. 能量與能量球</summary>
+<ul><li>每回合結束自動回復 1 點，不會超過能量上限。</li>
+<li>開局能量 3、上限 10，能源模組評等越高越多（見第 6 點）。</li>
+<li>能量不夠時，這回合會變成 <code>"idle"</code>。</li>
+<li><b>能量球</b>：場上沒有球時，每 7 回合會在空地出現一顆。走到球的位置就 +3 能量（推進器 B 以上，站在旁邊 1 格也拿得到）。</li></ul></details>
+
+<details><summary>4. state 裡有什麼</summary>
+<table class="tt"><tr><th>寫法</th><th>內容</th></tr>
+<tr><td><code>state["turn"]</code></td><td>第幾回合（從 1 開始）</td></tr>
+<tr><td><code>state["turns_left"]</code></td><td>這局還剩幾回合</td></tr>
+<tr><td><code>state["me"]</code></td><td>自己：<code>{"hp": 血量, "energy": 能量, "pos": 位置}</code></td></tr>
+<tr><td><code>state["opp"]</code></td><td>對手，格式和 <code>me</code> 一樣</td></tr>
+<tr><td><code>state["distance"]</code></td><td>兩台距離幾格</td></tr>
+<tr><td><code>state["orb"]</code></td><td>能量球在第幾格，沒有就是 <code>None</code></td></tr>
+<tr><td><code>state["radar"]</code></td><td>雷達畫面：3 列 × 11 行的二維串列，第 1 列（中間）可能有 <code>"O"</code>，其餘是 <code>"."</code>。自己的位置寫成 <code>(1, state["me"]["pos"])</code></td></tr>
+<tr><td><code>state["my_history"]</code></td><td>自己這局出過的動作串列（最舊在前）</td></tr>
+<tr><td><code>state["opp_history"]</code></td><td>對手這局出過的動作串列，最後一個是上一招：<code>state["opp_history"][-1]</code>（第 1 回合是空串列）</td></tr>
+<tr><td><code>state["shield_cost"]</code></td><td>這回合用 <code>"shield"</code> 要花的能量</td></tr>
+<tr><td><code>state["memory"]</code></td><td>你的筆記本 dict，同一局一直保留（見第 9 點）</td></tr></table></details>
+
+<details><summary>5. m：你的六個模組</summary><div id="tacMods"></div>
+<p class="tn">還沒裝的模組會換成陽春版，所以先把六個模組裝好再寫晶片。</p></details>
+
+<details><summary>6. 評等會加強機甲</summary>
+<p class="tn">S、A、B、C 分別算 3、2、1、0.5 級，沒裝是 0 級。</p>
+<table class="tt"><tr><th>模組</th><th>加強什麼</th></tr>
+<tr><td>頭部感測器</td><td>閃避：每級 3% 機率完全躲開攻擊（S 是 9%）</td></tr>
+<tr><td>武器管制系統</td><td>攻擊：每級傷害 +5%（S 是 +15%）</td></tr>
+<tr><td>胸甲戰鬥紀錄器</td><td>裝甲：血量上限 100＋每級 6（S 是 118）</td></tr>
+<tr><td>AI 預測核心</td><td>反應：每級 3% 機率爆擊（傷害 ×1.5）。反應比對手高的先結算：這一擊打倒對手，對手同回合的攻擊就不算</td></tr>
+<tr><td>背包能源排程器</td><td>能源：能量上限 10＋級數、開局能量 3＋級數（取整數，S 是上限 13、開局 6）</td></tr>
+<tr><td>推進器雷達</td><td>機動：B 以上站在旁邊 1 格就能拿能量球，兩台搶同一顆時機動高的先拿；A 以上距離超過 3 格時 <code>"forward"</code> 一次走 2 格</td></tr></table></details>
+
+<details><summary>7. 怎麼算贏</summary>
+<ul><li>把對手血量打到 0 就贏下這一局。</li>
+<li>50 回合打完還沒分出勝負：比剩下的血量<b>百分比</b>（剩餘 ÷ 上限），高的贏。</li>
+<li>百分比也一樣：比這局程式執行的<b>總步數</b>（執行了幾行，模組也算），少的贏。所以程式寫得精簡也有用。</li>
+<li>先贏 2 局的贏得整場。</li></ul></details>
+
+<details><summary>8. 規則與常見錯誤</summary>
+<ul><li>下面這些情況，這回合會變成 <code>"idle"</code>：回傳的不是上面七個字串之一（注意大小寫和引號）、程式出錯（例如字典沒有這個鍵）、能量不足、一回合執行超過 30000 行（通常是無窮迴圈）。</li>
+<li>不能使用：<code>import</code>、<code>global</code>、<code>open</code>、<code>eval</code>、<code>exec</code>、<code>input</code>、雙底線開頭的名稱。</li>
+<li>可以使用：<code>abs min max len range sum sorted round int float str list dict set tuple enumerate zip any all reversed isinstance bool map filter divmod pow</code>，也可以在 <code>tactic</code> 外面另外 <code>def</code> 自己的函式。</li>
+<li>按「檢查並裝上晶片」會先和練習機甲試打一場，完全沒出錯才會裝上。</li>
+<li>PVP 和淘汰賽都用你最後一次裝上的晶片；淘汰賽每一輪開打的瞬間會鎖定當時的版本。</li></ul></details>
+
+<details><summary>9. 進階：筆記本和說話</summary>
+<ul><li><code>state["memory"]</code> 是一個 dict，這一局每回合都是同一個，可以記錄東西給下一回合用；下一局會清空。</li>
+<li>寫 <code>state["memory"]["say"] = "文字"</code>，機甲這回合會說出這句話（最多 30 字），對戰畫面看得到。</li></ul>
+<pre class="tx">def tactic(state, m):
+    mem = state["memory"]
+    hist = state["opp_history"]
+    # 記錄對手總共放了幾次雷射
+    if hist and hist[-1] == "laser":
+        mem["lasers"] = mem.get("lasers", 0) + 1
+    if mem.get("lasers", 0) >= 2 and state["distance"] >= 3:
+        if state["me"]["energy"] >= state["shield_cost"]:
+            mem["say"] = "我看穿你的雷射了"
+            return "shield"
+    weapon = m.choose_weapon(state["distance"], state["me"]["energy"])
+    if weapon != "none":
+        return weapon
+    return "charge"</pre></details>
+
+<details><summary>10. 寫晶片的小建議</summary>
+<ul><li>先從「還原預設戰術」開始，一次只改一個想法，改完就按「檢查並裝上晶片」，再到 PVP 試打看效果。</li>
+<li>出招前先確認能量夠不夠：<code>state["me"]["energy"] >= 3</code> 才放雷射。</li>
+<li>用 <code>opp_history</code> 和你的戰鬥紀錄器、預測核心，猜對手下一招再決定要擋還是打。</li>
+<li>連續一直擋盾，能量會越花越多。</li></ul></details>
+</aside>
+    </div>
   </div>
 </section>
 

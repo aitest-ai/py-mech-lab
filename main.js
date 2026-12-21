@@ -416,7 +416,22 @@ function installAnim(slot, done) { installing = { slot, t: 0, done }; hero.setIn
 /* ================= 戰術晶片 ================= */
 wireEditor($('tacCode'), $('tacGut'));
 trackEditor($('tacCode'), () => $('tac').classList.contains('on') ? 'tactic' : null);
-function openTac() { $('tacCode').value = S.tactic || DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); $('tacMsg').textContent = S.tactic ? '目前已裝上你的戰術晶片。' : '目前是預設戰術，可以直接改寫。'; layer('tac'); }
+const TAC_FN = {
+  threat_level: ['m.threat_level(state["distance"], state["opp"]["energy"])', '回傳對手的威脅等級 0～3（3 最危險）。', '一律回傳 1'],
+  choose_weapon: ['m.choose_weapon(state["distance"], state["me"]["energy"])', '回傳 "punch"、"laser" 或 "none"（現在不適合攻擊）。', '只有距離 1 格內又有能量才回傳 "punch"，其他都是 "none"'],
+  count_moves: ['m.count_moves(state["opp_history"])', '回傳每種招式出現幾次的 dict，例如 {"punch": 2, "shield": 1}。可以只放最近幾招：state["opp_history"][-6:]。', '一律回傳 {}'],
+  predict: ['m.predict(counts, last)', '傳入 count_moves 的結果和對手上一招，回傳猜測的下一招；沒資料回傳 "none"。', '一律回傳 "none"'],
+  turns_to_charge: ['m.turns_to_charge(state["me"]["energy"], 3)', '回傳還要連續充能幾回合，能量才會到達目標；已經夠了回傳 0。', '不夠回傳 1，夠了回傳 0'],
+  scan: ['m.scan(state["radar"], (1, state["me"]["pos"]))', '回傳最近的能量球位置 (列, 行)，用 orb[1] 取得第幾格；沒有球回傳 None。', '一律回傳 None'],
+};
+function renderTacMods() {
+  $('tacMods').innerHTML = MODS.map(md => {
+    const f = TAC_FN[md.func] || [md.func + '(...)', '', ''], rk = S.mods[md.slot] && S.mods[md.slot].rank;
+    return `<div class="md"><b>${esc(md.part)}</b> <span class="rank ${rk || 'none'}" style="font-size:12px">${rk || '還沒裝'}</span><br><code>${esc(f[0])}</code><br>${esc(f[1])}${rk ? '' : `<br><span style="color:#ffb3c0">還沒裝，目前用陽春版：${esc(f[2])}</span>`}</div>`;
+  }).join('');
+}
+$('tacHelpBtn').onclick = () => $('tacBody').classList.toggle('nohelp');
+function openTac() { renderTacMods(); if (innerWidth <= 900) $('tacBody').classList.add('nohelp'); $('tacCode').value = S.tactic || DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); $('tacMsg').textContent = S.tactic ? '目前已裝上你的戰術晶片。' : '目前是預設戰術，可以直接改寫。'; layer('tac'); }
 $('tacClose').onclick = () => { flushTel(); layer('tac', false); };
 $('tacReset').onclick = () => { $('tacCode').value = DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); };
 $('tacSave').onclick = () => {
