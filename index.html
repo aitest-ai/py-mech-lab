@@ -78,7 +78,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 .tacHelp details{border-bottom:1px solid var(--line);padding:6px 0}.tacHelp summary{cursor:pointer;font-weight:700;color:var(--cy);font-size:14.5px;padding:2px 0}
 .tacHelp ul{margin:6px 0;padding-left:18px}.tacHelp li{margin:3px 0}.tacHelp code{color:#ffd28a;font-size:12.5px}
 .tacHelp .tt{width:100%;border-collapse:collapse;margin:6px 0}.tacHelp .tt td,.tacHelp .tt th{border-bottom:1px solid #ffffff14;padding:4px 6px;vertical-align:top;text-align:left}.tacHelp .tt th{color:var(--mute);font-weight:500;font-size:12px}
-.tacHelp .tt td:first-child{white-space:nowrap}
+.tacHelp .tt td:first-child{white-space:nowrap}.tacHelp .tt th,.tacHelp .tt td:nth-child(2){white-space:nowrap}.tacHelp .md .rank{width:auto;min-width:22px;padding:0 6px;display:inline-block;white-space:nowrap;vertical-align:1px}
 .tacHelp .tn{color:var(--mute);margin:6px 0}.tacHelp .tx{background:#000a;border:1px solid var(--line);border-radius:6px;padding:8px;font:12.5px/1.5 ui-monospace,Consolas,monospace;overflow:auto;white-space:pre;color:#cfe3f5}
 .tacHelp .md{margin:8px 0;padding:6px 8px;background:#ffffff06;border-radius:6px}.tacHelp .md b{color:#fff}
 @media(max-width:900px){.tacBody{grid-template-columns:1fr}.tacBody:not(.nohelp) .tacMain{display:none}}
@@ -313,7 +313,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 <li>一場 <b>3 局 2 勝</b>，第 2 局交換起始位置。每局最多 <b>50 回合</b>。</li>
 <li><code>state</code> 是這回合的戰況，<code>m</code> 是你裝好的六個模組，用 <code>m.函式名(...)</code> 呼叫。</li></ul></details>
 
-<details open><summary>2. 六個動作</summary>
+<details open><summary>2. 可以回傳的動作</summary>
 <table class="tt"><tr><th>回傳</th><th>能量</th><th>效果</th></tr>
 <tr><td><code>"forward"</code></td><td>0</td><td>朝對手走 1 格。不能穿過對手，也不能站同一格。</td></tr>
 <tr><td><code>"back"</code></td><td>0</td><td>往後退 1 格，最遠到 0 或 10。</td></tr>
