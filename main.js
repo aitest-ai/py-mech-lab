@@ -431,7 +431,32 @@ function renderTacMods() {
   }).join('');
 }
 $('tacHelpBtn').onclick = () => $('tacBody').classList.toggle('nohelp');
-function openTac() { renderTacMods(); if (innerWidth <= 900) $('tacBody').classList.add('nohelp'); $('tacCode').value = S.tactic || DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); $('tacMsg').textContent = S.tactic ? '目前已裝上你的戰術晶片。' : '目前是預設戰術，可以直接改寫。'; layer('tac'); }
+const TAC_STEPS = [{"t": "最簡單的晶片", "p": "晶片就是一個函式：每回合被呼叫一次，回傳一個動作。先放進這個只會往前走的晶片，裝上後去 PVP 打一場，看看它怎麼輸。", "code": "def tactic(state, m):\n    return \"forward\"\n", "mark": [0, 1]}, {"t": "讀戰況，能打就打", "p": "從 state 讀出距離和自己的能量，交給武器模組決定要不要攻擊。武器回傳 \"none\" 就繼續往前。", "code": "def tactic(state, m):\n    d = state[\"distance\"]\n    me = state[\"me\"]\n    en = me[\"energy\"]\n    weapon = m.choose_weapon(d, en)\n    if weapon != \"none\":\n        return weapon\n    return \"forward\"\n", "mark": [1, 2, 3, 4, 5, 6]}, {"t": "沒能量時先充能", "p": "能量不夠時一直往前沒有用。用感測器看威脅，安全的時候才充能（充能時被打中，傷害會變兩倍）。", "code": "def tactic(state, m):\n    d = state[\"distance\"]\n    me = state[\"me\"]\n    en = me[\"energy\"]\n    threat = m.threat_level(d, state[\"opp\"][\"energy\"])\n    weapon = m.choose_weapon(d, en)\n    if weapon != \"none\":\n        return weapon\n    if threat <= 1 and en < 3:\n        return \"charge\"\n    return \"forward\"\n", "mark": [4, 8, 9]}, {"t": "猜對手下一招，先防守", "p": "用戰鬥紀錄器數對手最近 6 招，再交給預測核心猜下一招。猜到對手要攻擊、而且很危險，就擋盾。最重要的判斷要放最上面，因為一 return，下面的程式就不會執行。", "code": "def tactic(state, m):\n    d = state[\"distance\"]\n    me = state[\"me\"]\n    en = me[\"energy\"]\n    hist = state[\"opp_history\"]\n    threat = m.threat_level(d, state[\"opp\"][\"energy\"])\n    weapon = m.choose_weapon(d, en)\n    counts = m.count_moves(hist[-6:])\n    last = hist[-1] if hist else \"none\"\n    guess = m.predict(counts, last)\n\n    # 先防守：猜對手要攻擊，而且擋得起\n    if guess in (\"punch\", \"laser\") and threat >= 2 and en >= state[\"shield_cost\"]:\n        return \"shield\"\n    # 能打就打\n    if weapon != \"none\":\n        return weapon\n    # 安全的時候充能\n    if threat <= 1 and en < 3:\n        return \"charge\"\n    # 其他時候往前\n    return \"forward\"\n", "mark": [4, 7, 8, 9, 11, 12, 13, 14, 17, 20]}, {"t": "對手要擋盾就趁機充能", "p": "對手擋盾時，你的攻擊會被擋掉，軍刀還會被反彈。不如趁這回合充能。", "code": "def tactic(state, m):\n    d = state[\"distance\"]\n    me = state[\"me\"]\n    en = me[\"energy\"]\n    hist = state[\"opp_history\"]\n    threat = m.threat_level(d, state[\"opp\"][\"energy\"])\n    weapon = m.choose_weapon(d, en)\n    counts = m.count_moves(hist[-6:])\n    last = hist[-1] if hist else \"none\"\n    guess = m.predict(counts, last)\n\n    # 先防守：猜對手要攻擊，而且擋得起\n    if guess in (\"punch\", \"laser\") and threat >= 2 and en >= state[\"shield_cost\"]:\n        return \"shield\"\n    # 猜對手要擋盾：攻擊會被擋，不如趁機充能\n    if guess == \"shield\" and en < 8:\n        return \"charge\"\n    # 能打就打\n    if weapon != \"none\":\n        return weapon\n    # 安全的時候充能\n    if threat <= 1 and en < 3:\n        return \"charge\"\n    # 其他時候往前\n    return \"forward\"\n", "mark": [14, 15, 16]}, {"t": "去撿能量球", "p": "對手還遠的時候去撿能量球，可以多 3 點能量。用推進器雷達找最近的球：球和對手在同一邊就前進，不然就後退。", "code": "def tactic(state, m):\n    d = state[\"distance\"]\n    me = state[\"me\"]\n    en = me[\"energy\"]\n    hist = state[\"opp_history\"]\n    threat = m.threat_level(d, state[\"opp\"][\"energy\"])\n    weapon = m.choose_weapon(d, en)\n    counts = m.count_moves(hist[-6:])\n    last = hist[-1] if hist else \"none\"\n    guess = m.predict(counts, last)\n\n    # 先防守：猜對手要攻擊，而且擋得起\n    if guess in (\"punch\", \"laser\") and threat >= 2 and en >= state[\"shield_cost\"]:\n        return \"shield\"\n    # 猜對手要擋盾：攻擊會被擋，不如趁機充能\n    if guess == \"shield\" and en < 8:\n        return \"charge\"\n    # 能打就打\n    if weapon != \"none\":\n        return weapon\n    # 安全的時候充能\n    if threat <= 1 and en < 3:\n        return \"charge\"\n    # 對手還遠，就去撿能量球\n    orb = m.scan(state[\"radar\"], (1, me[\"pos\"]))\n    if orb is not None and d >= 3:\n        to_orb = orb[1] - me[\"pos\"]\n        to_opp = state[\"opp\"][\"pos\"] - me[\"pos\"]\n        if to_orb * to_opp > 0:\n            return \"forward\"\n        return \"back\"\n    # 其他時候往前\n    return \"forward\"\n", "mark": [23, 24, 25, 26, 27, 28, 29, 30]}];
+function renderTacGuide() {
+  if ($('tacGuide').dataset.done) return; $('tacGuide').dataset.done = 1;
+  $('tacGuide').innerHTML = TAC_STEPS.map((st, i) => `<div class="gs"><div class="gh"><b>第 ${i + 1} 步</b>${esc(st.t)}</div><p>${esc(st.p)}</p>
+    <pre class="tx">${st.code.replace(/\n$/, '').split('\n').map((l, k) => `<span class="${st.mark.includes(k) ? 'nw' : ''}">${esc(l) || ' '}</span>`).join('\n')}</pre>
+    <button class="btn ghost sm" data-step="${i}">把第 ${i + 1} 步放進編輯器</button></div>`).join('') +
+    `<div class="gs"><div class="gh"><b>第 7 步</b>測試、比較、再改</div><ul>
+      <li>每放進一步，就按「檢查並裝上晶片」，再到 PVP 打幾場，看重播裡你每回合出了什麼招。</li>
+      <li>一次只改一個地方，例如調換判斷的順序，或把 <code>en &lt; 3</code> 改成 <code>en &lt; 5</code>，再打幾場比較。</li>
+      <li>加了新規則不一定會變強，要實際對打才知道。</li>
+      <li>想讓機甲記住事情或說話，看「規則查詢」的第 9 點。</li></ul></div>`;
+}
+$('tacGuide').onclick = e => {
+  const b = e.target.closest('[data-step]'); if (!b) return;
+  const st = TAC_STEPS[+b.dataset.step], cur = $('tacCode').value;
+  const known = cur === DEFAULT_TACTIC || TAC_STEPS.some(x => x.code === cur) || !cur.trim();
+  if (!known && !confirm('會換掉編輯器裡你現在寫的程式，確定嗎？')) return;
+  $('tacCode').value = st.code; gutter($('tacCode'), $('tacGut'));
+  $('tacMsg').textContent = `已放進第 ${+b.dataset.step + 1} 步，按「檢查並裝上晶片」試試看。`;
+  if (innerWidth <= 900) $('tacBody').classList.add('nohelp');
+};
+document.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tg]').forEach(x => x.classList.toggle('on', x === b));
+  $('tacGuide').hidden = b.dataset.tg !== 'guide'; $('tacRef').hidden = b.dataset.tg !== 'ref';
+});
+function openTac() { renderTacMods(); renderTacGuide(); if (innerWidth <= 900) $('tacBody').classList.add('nohelp'); $('tacCode').value = S.tactic || DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); $('tacMsg').textContent = S.tactic ? '目前已裝上你的戰術晶片。' : '目前是預設戰術，可以直接改寫。'; layer('tac'); }
 $('tacClose').onclick = () => { flushTel(); layer('tac', false); };
 $('tacReset').onclick = () => { $('tacCode').value = DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); };
 $('tacSave').onclick = () => {

@@ -80,6 +80,8 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 .tacHelp .tt{width:100%;border-collapse:collapse;margin:6px 0}.tacHelp .tt td,.tacHelp .tt th{border-bottom:1px solid #ffffff14;padding:4px 6px;vertical-align:top;text-align:left}.tacHelp .tt th{color:var(--mute);font-weight:500;font-size:12px}
 .tacHelp .tt td:first-child{white-space:nowrap}.tacHelp .tt th,.tacHelp .acts td:nth-child(2){white-space:nowrap}.tacHelp .md .rank{width:auto;min-width:22px;padding:0 6px;display:inline-block;white-space:nowrap;vertical-align:1px}
 .tacHelp .tn{color:var(--mute);margin:6px 0}.tacHelp .tx{background:#000a;border:1px solid var(--line);border-radius:6px;padding:8px;font:12.5px/1.5 ui-monospace,Consolas,monospace;overflow:auto;white-space:pre;color:#cfe3f5}
+.tacHelp .tg{position:sticky;top:-6px;z-index:2;display:flex;gap:6px;background:#0b1119;padding:8px 0 8px;margin:0 0 4px;border-bottom:1px solid var(--line)}.tacHelp .tg button{flex:1;padding:7px 8px;border:1px solid var(--line);background:#0006;color:var(--mute);border-radius:6px;cursor:pointer;font:600 14px "Noto Sans TC",sans-serif}.tacHelp .tg button.on{border-color:var(--cy);color:var(--cy);background:#52f6ff14}
+.tacHelp .gs{padding:10px 0;border-bottom:1px solid var(--line)}.tacHelp .gh{font-size:15px;font-weight:700;color:#fff}.tacHelp .gh b{color:var(--or);margin-right:8px}.tacHelp .gs p{margin:6px 0}.tacHelp .gs .tx{padding-left:12px}.tacHelp .tx .nw{display:inline-block;box-sizing:border-box;margin-left:-12px;padding-left:12px;width:calc(100% + 12px);background:#4dff9a1c;box-shadow:inset 3px 0 0 #4dff9a}
 .tacHelp .md{margin:8px 0;padding:6px 8px;background:#ffffff06;border-radius:6px}.tacHelp .md b{color:#fff}
 @media(max-width:900px){.tacBody{grid-template-columns:1fr}.tacBody:not(.nohelp) .tacMain{display:none}}
 </style>
@@ -307,6 +309,9 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn hot" id="tacSave">檢查並裝上晶片</button><span id="tacMsg" style="font-size:14px"></span></div>
       </div>
 <aside class="tacHelp" id="tacHelp">
+<div class="tg"><button data-tg="guide" class="on">一步一步寫</button><button data-tg="ref">規則查詢</button></div>
+<div id="tacGuide"></div>
+<div id="tacRef" hidden>
 <details open><summary>1. 晶片怎麼運作</summary>
 <ul><li>每回合系統會呼叫一次 <code>tactic(state, m)</code>，你回傳一個動作字串。雙方同時決定，<b>先移動、再攻擊</b>。</li>
 <li>戰場是一條 0～10 的直線，開局一台在 2、一台在 8。</li>
@@ -392,6 +397,7 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 <li>出招前先確認能量夠不夠：<code>state["me"]["energy"] >= 3</code> 才放雷射。</li>
 <li>用 <code>opp_history</code> 和你的戰鬥紀錄器、預測核心，猜對手下一招再決定要擋還是打。</li>
 <li>連續一直擋盾，能量會越花越多。</li></ul></details>
+</div>
 </aside>
     </div>
   </div>
