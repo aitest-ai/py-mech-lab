@@ -870,9 +870,19 @@ let EV = null, evTimer = null, evTick = null;
 async function openEvents(id) {
   closeAll(); mode = 'events'; B = null; hangar.visible = true; arena.visible = false; layer('events');
   await loadEvent(id);
-  clearInterval(evTimer); evTimer = setInterval(() => { if (mode === 'events') loadEvent(EV && EV.event.id, true); else clearInterval(evTimer); }, 5000);
+  clearTimeout(evTimer); const poll = async () => { if (mode !== 'events') return; await loadEvent(EV && EV.event.id, true); evTimer = setTimeout(poll, evDelay()); }; evTimer = setTimeout(poll, evDelay());
   clearInterval(evTick); evTick = setInterval(() => { if (mode === 'events' && EV) renderEvMsg(); else if (mode !== 'events') clearInterval(evTick); }, 1000);
 }
+// 有比賽正在打或快開打：5 秒更新；整備時間：15 秒；分頁在背景：30 秒
+function evDelay() {
+  if (document.hidden) return 30000;
+  if (!EV || EV.event.status !== 'running') return 15000;
+  const t = serverNow(), d = EV.event.data || {};
+  const soon = EV.matches.some(m => m.start_at && m.start_at - 40000 <= t && t < m.start_at + (m.dur || 0) + 5000) || (d.next_at && d.next_at - 40000 <= t);
+  return soon ? 5000 : 15000;
+}
+// 有比賽剛打完（結果還沒公布）就要重新抓完整資料
+const evStale = () => EV.matches.some(m => m.winner == null && m.a && m.b && m.start_at && m.start_at + (m.dur || 0) <= serverNow());
 async function loadEvent(id, quiet) {
   try {
     if (!id) {
@@ -880,7 +890,12 @@ async function loadEvent(id, quiet) {
       if (!l.rows.length) { EV = null; $('evAward').hidden = true; $('evTitle').textContent = '正式賽事'; $('evMsg').textContent = '目前沒有正式賽事。六個模組都完成才能參賽。'; $('evLive').innerHTML = ''; $('evBrk').innerHTML = ''; return; }
       id = l.rows[0].id;
     }
-    EV = await api('event?id=' + id); renderEvent();
+    if (quiet && EV && EV.event.id === id && EV.event.status === 'running' && !evStale()) {
+      const r = await api(`event?id=${id}&since=${EV.event.updated_at}`);
+      if (r.same) { renderEvMsg(); return; }
+      EV = r;
+    } else EV = await api('event?id=' + id);
+    renderEvent();
     if (EV.event.status === 'done' && EV.event.data.placements && mode === 'events' && !awSeen(EV.event.id)) startAward(EV.event.id);
   } catch (e) { if (!quiet) toast(e.message, 4000); }
 }
@@ -906,9 +921,10 @@ function renderEvent() {
   $('evLive').innerHTML = live.map(m => `<button class="room" data-k="${esc(m.mkey)}"><b><span class="dot"></span>${esc(m.label)}${m.start_at > t ? '（即將開打）' : '・直播中'}</b><small>${esc(evName(m.a))} vs ${esc(evName(m.b))}</small></button>`).join('');
   const by = {}; EV.matches.forEach(m => { const r = m.mkey.split('-')[0]; (by[r] = by[r] || []).push(m); });
   const card = m => {
-    const done = m.winner != null, isLive = live.includes(m), mine = m.a === me || m.b === me;
+    const skip = !m.start_at && m.a && m.b && m.winner != null; // 沒打的總決賽加賽（不需要）
+    const done = m.winner != null && !skip, isLive = live.includes(m), mine = m.a === me || m.b === me;
     const row = (id, side) => `<div class="r ${done ? (m.winner === side ? 'w' : 'l') : ''} ${id === me ? 'me' : ''}"><span>${esc(id ? evName(id) : (done || m.a || m.b ? '輪空' : '待定'))}</span><i>${done ? (m.winner === side ? '勝' : '') : ''}</i></div>`;
-    return `<button class="mt ${isLive ? 'live' : ''} ${mine ? 'mine' : ''} ${!m.start_at ? 'wait' : ''}" data-k="${esc(m.mkey)}">${row(m.a, 0)}${row(m.b, 1)}<div class="t">${esc(m.label)}${isLive ? '・● 直播' : ''}</div></button>`;
+    return `<button class="mt ${isLive ? 'live' : ''} ${mine ? 'mine' : ''} ${!m.start_at ? 'wait' : ''}" data-k="${esc(m.mkey)}">${row(m.a, 0)}${row(m.b, 1)}<div class="t">${esc(m.label)}${skip ? '（不需要）' : ''}${isLive ? '・● 直播' : ''}</div></button>`;
   };
   const lane = (title, keys) => keys.length ? `<div class="lane"><h3>${title}</h3>${keys.map(k => `<div class="col"><small>${esc((d.rounds || []).find(r => r.key === k)?.label || k)}</small>${by[k].sort((a, b) => a.mkey.localeCompare(b.mkey, undefined, { numeric: true })).map(card).join('')}</div>`).join('')}</div>` : '';
   const ks = Object.keys(by).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));

@@ -84,7 +84,7 @@ function renderStudents() {
 /* ---------- 班級儀表板 ---------- */
 const RC = { S: '#ffd23f', A: '#52f6ff', B: '#9fd3a8', C: '#8d9cb0' };
 function renderDash() {
-  const all = Object.values(AG), n = all.length, D = 864e5, t = Date.now();
+  const all = Object.values(AG).filter(x => !isDemo(x.u)), /* 示範帳號不列入統計 */ n = all.length, D = 864e5, t = Date.now();
   const nmod = x => SLOTS.filter(s => x.mods[s]).length, ready = all.filter(x => x.lo && x.lo.ready);
   const pct = v => n ? Math.round(v / n * 100) + '%' : '–';
   const act7 = all.filter(x => x.u.last_seen > t - 7 * D).length, started = all.filter(x => !x.u.must_change).length;
@@ -479,7 +479,7 @@ async function calcGrades() {
   let place = null, nPl = 0;
   if ($('gEv').value) { const d = await api('event?id=' + $('gEv').value); place = d.event.data.placements; nPl = d.event.data.players ? d.event.data.players.length : 0; }
   const ready = Object.values(AG).filter(x => x.lo && x.lo.ready).map(x => x.lo.rating).sort((a, b) => a - b);
-  GRADES = Object.values(AG).sort((a, b) => a.u.login.localeCompare(b.u.login)).map(x => {
+  GRADES = Object.values(AG).filter(x => !isDemo(x.u)).sort((a, b) => a.u.login.localeCompare(b.u.login)).map(x => {
     const modS = SLOTS.reduce((a, s) => { const m = x.mods[s]; const r = m ? (m.v_rank && m.v_rank !== 'X' ? m.v_rank : m.v_rank === 'X' ? null : m.rank) : null; return a + (RP[r] || 0); }, 0) / 6;
     const typed = x.tel.typed || 0, pasted = x.tel.pasted || 0, ratio = typed + pasted ? typed / (typed + pasted) : 0;
     const proc = 50 * Math.min(1, ratio / 0.7) + 25 * Math.min(1, mins(x.tel.ms) / 120) + 25 * Math.min(1, (x.tel.tests || 0) / 40);
