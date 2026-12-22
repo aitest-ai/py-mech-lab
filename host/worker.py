@@ -55,7 +55,7 @@ class Host(DurableObject):
         if op in ("start", "poke"):
             await self.ctx.storage.setAlarm(int(time.time() * 1000) + 50)
             return Response("{}")
-        if self.busy: return Response('{"busy":1}')
+        if self.busy: return Response("busy", status=503)
         await self.run(op, d.get("v") or 0)
         return Response("{}")
 
