@@ -8,6 +8,7 @@ import { loadTemplate, makeMech, SLOTS } from './rig.js';
 import { startPython } from './pyboot.js';
 import { api, token, serverNow } from './api.js';
 import { progress, DIFF_CSS } from './diff.js';
+import { makeCast, castAt } from './cast.js';
 { const st = document.createElement('style'); st.textContent = DIFF_CSS; document.head.appendChild(st); }
 
 const $ = id => document.getElementById(id);
@@ -500,6 +501,14 @@ function playBattle(b) {
   const chips = rk => SLOTS.map(s => `<span data-s="${s}" class="${rk[s] ? 'has' : ''}">${SHORT[s]}${rk[s] ? ' ' + rk[s] : ''}</span>`).join('');
   $('mA').innerHTML = chips(b.a.ranks); $('mB').innerHTML = chips(b.b.ranks);
   hideBanner(); loadRound(0);
+  try { B.cast = b.ctx.event || b.ctx.pvp || b.ctx.replay || b.ctx.cup ? makeCast(B) : null; } catch (e) { console.error(e); B.cast = null; }
+  drawCast(null);
+}
+let castCur = null;
+function drawCast(l) {
+  if (l === castCur) return; castCur = l; const el = $('cast'); el.hidden = !l; if (!l) return;
+  el.className = (l.who === '賽評' ? 'c' : '') + (l.big ? ' big' : ''); el.innerHTML = `<b>${l.who}</b><span>${esc(l.text)}</span>`;
+  el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
 }
 /* 直播：依伺服器時間決定現在該播到哪一局、哪一回合，所有觀眾看到同一個瞬間 */
 function liveSeek() {
@@ -598,12 +607,14 @@ function stepBattle(dt) {
     B.fxDone = cur;
     tr.p.forEach((p, i) => {
       const at = fighters[i].root.position.clone().add(new THREE.Vector3(0, 1.3, 0));
-      const H = { parry: ['反擊！', '#8fe9ff'], blocked: ['護盾擋下', '#8fe9ff'], miss: ['落空', '#8a9bb0'], dodge: ['閃避！', '#4dff9a'], first: ['被搶先一步', '#ffb020'] }[p.hit];
+      const H = { parry: ['反擊！', '#8fe9ff'], blocked: ['護盾擋下', '#8fe9ff'], miss: ['落空', '#8a9bb0'], dodge: ['閃避！', '#4dff9a'], first: ['搶先一步！', '#ffb020'] }[p.hit];
       if (H) { pop(i, H[0], H[1]); if (p.hit === 'parry' || p.hit === 'blocked') burst(at, 26, 0x8fe9ff); }
       if (p.dmg) { burst(at, 30, p.hit === 'laser' ? fighters[1 - i].palette.glow : 0xffd9a0); setTimeout(() => pop(i, (p.fx && p.fx.includes('crit') ? '爆擊 ' : '') + '-' + p.dmg, p.hit === 'recoil' ? '#ffb020' : '#ff4d6d', 0.3), p.hit === 'recoil' ? 250 : 0); }
     });
     if (tr.got !== null) { pop(tr.got, '+3 能量', '#ffd23f'); burst(fighters[tr.got].root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 30, 0xffd23f); }
   }
+  // 播報字幕
+  if (B.cast) drawCast(B.end >= 3 || B.shown ? null : castAt(B.cast, { r: B.r, t: B.t, end: B.end, waiting: B.waiting, last: B.r === B.res.rounds.length - 1 }));
   // HUD
   const H = (done || f > 0.6) ? Bs : A, mh = R().max_hp;
   $('hpA').style.transform = `scaleX(${H.p[0].hp / mh[0]})`; $('hpB').style.transform = `scaleX(${H.p[1].hp / mh[1]})`;
@@ -624,7 +635,7 @@ function stepBattle(dt) {
 }
 function finishBattle() {
   const res = B.res, win = res.winner === 0, ctx = B.ctx, wname = res.winner === 0 ? B.a.name : B.b.name;
-  tags.forEach(t => t.style.display = 'none'); bubs.forEach(t => t.style.display = 'none');
+  tags.forEach(t => t.style.display = 'none'); bubs.forEach(t => t.style.display = 'none'); drawCast(null);
   let title = (ctx.event || ctx.replay) ? `${wname} 獲勝` : win ? '勝利' : '落敗', extra = '';
   if (ctx.pvp) extra = `<p style="font-family:var(--hud);font-size:18px">積分 ${Math.round(ctx.rating)}（<span class="${ctx.delta >= 0 ? 'win' : 'lose'}">${ctx.delta >= 0 ? '+' : ''}${ctx.delta}</span>）</p>`;
   if (win && ctx.chapter && !S.cleared.includes(ctx.chapter)) { S.cleared.push(ctx.chapter); save(); extra = `<p style="color:var(--ok)">${esc(CHAPTERS[ctx.chapter - 1].name)} 完成！${ctx.chapter < 3 ? '下一章已解鎖。' : 'PVP、戰術晶片和外觀工坊已開放。'}</p>`; }
