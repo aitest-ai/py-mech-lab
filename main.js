@@ -889,6 +889,7 @@ function evDelay() {
   if (document.hidden) return 30000;
   if (!EV || EV.event.status !== 'running') return 15000;
   const t = serverNow(), d = EV.event.data || {};
+  if ((d.next_at || 0) - t > 600000) return 60000; // 預約的比賽還很久才開打
   const soon = EV.matches.some(m => m.start_at && m.start_at - 40000 <= t && t < m.start_at + (m.dur || 0) + 5000) || (d.next_at && d.next_at - 40000 <= t);
   return soon ? 5000 : 15000;
 }
@@ -918,7 +919,7 @@ function renderEvMsg() {
   const d = EV.event.data, t = serverNow(), me = USER.id;
   let msg = '';
   if (EV.event.status === 'done') msg = (d.champion ? `賽事結束，冠軍：<b style="color:var(--or)">${esc(evName(d.champion))}</b>` : '賽事結束');
-  else if (d.next_at && d.next_at > t) { const s = Math.ceil((d.next_at - t) / 1000); msg = `${esc(d.next_label || '下一輪')}：<b style="color:var(--or)">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b> 後開打，現在可以修改機甲。`; }
+  else if (d.next_at && d.next_at > t) { const s = Math.ceil((d.next_at - t) / 1000), dt = new Date(d.next_at); msg = s > 3600 ? `<b style="color:var(--or)">${dt.getMonth() + 1} 月 ${dt.getDate()} 日 ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}</b> 開打，現在可以修改機甲。` : `${esc(d.next_label || '下一輪')}：<b style="color:var(--or)">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b> 後開打，現在可以修改機甲。`; }
   else msg = d.phase_text ? esc(d.phase_text) : '賽事進行中';
   if (d.players && d.players.includes(me) && EV.event.status === 'done' && d.placements && d.placements[me]) msg += `<br><span style="font-size:14px;color:var(--cy)">你的名次：第 ${d.placements[me]} 名（共 ${d.players.length} 位）</span>`;
   else if (d.players && d.players.includes(me)) {
