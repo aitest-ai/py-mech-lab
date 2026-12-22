@@ -481,7 +481,25 @@ code,textarea,pre,.mono{font-family:var(--mono);font-variant-ligatures:none!impo
 
 <div id="toast"></div>
 
+<script>
+/* 載入保護：有檔案抓失敗就自動重試一次；還是不行，或太久沒進度，就給重新載入按鈕 */
+(function () {
+  var K = 'pml.retry', el = function (i) { return document.getElementById(i); }, last = '', since = Date.now(), shown = false, tried = false;
+  function get() { try { return sessionStorage.getItem(K); } catch (e) { return '1'; } }
+  function set(v) { try { v ? sessionStorage.setItem(K, v) : sessionStorage.removeItem(K); } catch (e) {} }
+  function ask(t) { if (shown || !el('loading')) return; shown = true; var b = document.createElement('button'); b.id = 'ldRetry'; b.className = 'btn'; b.textContent = '重新載入'; b.style.marginTop = '18px'; b.onclick = function () { location.reload(); }; el('ldTxt').textContent = t; el('ldTxt').parentNode.appendChild(b); }
+  function fail() { if (!el('loading') || tried) return; tried = true; if (get()) return ask('網路不太穩，沒有載入完成。'); set('1'); setTimeout(function () { location.reload(); }, 1500); }
+  window.ldFail = fail;
+  window.addEventListener('error', function (e) { if (e.error || (e.target && e.target.tagName === 'SCRIPT')) fail(); }, true);
+  window.addEventListener('unhandledrejection', fail);
+  var iv = setInterval(function () {
+    if (!el('loading')) { set(''); return clearInterval(iv); }
+    var p = el('ldBar').style.width + el('ldTxt').textContent; if (p !== last) { last = p; since = Date.now(); }
+    else if (Date.now() - since > 60000) ask('載入時間比較久，可以再等一下，或重新載入。');
+  }, 1000);
+})();
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="main.js"></script>
+<script type="module" src="main.js?v=1222"></script>
 </body>
 </html>

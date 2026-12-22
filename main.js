@@ -261,7 +261,7 @@ $('setupBox').onsubmit = async e => {
 };
 async function logout() { flushTel(); if (saveT) await saveNow(); api('logout', {}).catch(() => {}); token.set(null); location.href = location.pathname; }
 $('logoutBtn').onclick = logout;
-boot().catch(e => { console.error(e); ld(100, '載入失敗：' + (e && e.message || e) + '（請重新整理頁面）'); });
+boot().catch(e => { console.error(e); ld(100, '載入失敗：' + (e && e.message || e) + ''); window.ldFail && window.ldFail(); });
 const pyCall = (fn, ...a) => JSON.parse(py.globals.get(fn)(...a));
 
 /* ================= 機庫 ================= */
