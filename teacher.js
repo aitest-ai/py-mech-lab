@@ -206,7 +206,9 @@ function buildBracket(players) { // players：依種子排好的 user id
   });
   return { size: P, rounds, M };
 }
-const shown = (st, m) => { const x = st.res[m.k]; if (x) return !x.bye && !x.void; return m.real !== false && (m.k !== 'G2-1' || !!st.res['G1-1']); }; // 賽程表只列真的會打的場次
+// 賽程表只列真的會打的場次
+const shown = (st, m) => { const x = st.res[m.k]; if (x) return !x.bye && !x.void; const g = st.res['G1-1']; return m.real !== false && (m.k !== 'G2-1' || !!(g && !airing(g))); };
+const airing = x => !!(x && x.end && x.end > serverNow()); // 還在直播：後台也先不揭曉，跟學生畫面同步
 const BYE = -1;
 function resolve(st, src) { // 回傳 user id、BYE，或 null（還沒決定）
   if (src.seed) return st.players[src.seed - 1] ?? BYE;
@@ -408,7 +410,7 @@ async function playWave() {
     }
     const dur = res.rounds.reduce((a, r) => a + (r.turns.length + 2) * 1000, 0) + 1500;
     const win = res.winner === 0 ? m.a : m.b, lose = res.winner === 0 ? m.b : m.a;
-    st.res[m.k] = { a: m.a, b: m.b, win, lose, wins: res.wins };
+    st.res[m.k] = { a: m.a, b: m.b, win, lose, wins: res.wins, end: start + dur };
     rows.push({ mkey: m.k, label: m.label, a: m.a, b: m.b, winner: res.winner, wave: st.wave + 1, start_at: start, dur, result: { res, a: meta[m.a], b: meta[m.b].palette === 'hero' ? { ...meta[m.b], palette: 'crimson' } : meta[m.b] } });
     end = Math.max(end, start + dur);
     // 兩敗出局
@@ -428,10 +430,11 @@ async function finishEvent() {
 }
 function renderHost() {
   if (!HOST) return; const st = HOST.st, t = serverNow();
+  const busy = new Set(Object.values(st.res).filter(airing).flatMap(x => [x.a, x.b])), wait = v => busy.has(v) ? null : v;
   const lane = pre => st.rounds.filter(r => r.key[0] === pre).map(r => {
     const ms = Object.values(st.B.M).filter(m => m.k.split('-')[0] === r.key && shown(st, m));
     if (!ms.length) return '';
-    return `<div class="rcol"><small>${esc(r.label)}</small>${ms.map(m => { const x = st.res[m.k], a = x ? x.a : resolve(st, m.A), b = x ? x.b : resolve(st, m.B); const nm = v => v == null ? '待定' : v === BYE ? '輪空' : esc(st.names[v]); return `<div class="match ${x ? 'done' : ''}"><div class="${x && x.win === a ? 'w' : ''}">${nm(a)}</div><div class="${x && x.win === b ? 'w' : ''}">${nm(b)}</div><div class="mute" style="font-size:11px">${esc(m.label)}${x ? ` <a href="/?watch=${HOST.id}:${m.k}" target="_blank" style="color:var(--cy)">觀看</a>` : ''}</div></div>`; }).join('')}</div>`;
+    return `<div class="rcol"><small>${esc(r.label)}</small>${ms.map(m => { const y = st.res[m.k], on = airing(y), x = on ? null : y, a = y ? y.a : wait(resolve(st, m.A)), b = y ? y.b : wait(resolve(st, m.B)); const nm = v => v == null ? '待定' : v === BYE ? '輪空' : esc(st.names[v]); return `<div class="match ${x ? 'done' : ''}"><div class="${x && x.win === a ? 'w' : ''}">${nm(a)}</div><div class="${x && x.win === b ? 'w' : ''}">${nm(b)}</div><div class="mute" style="font-size:11px">${esc(m.label)}${on ? ' <b style="color:var(--red)">● 比賽中</b>' : ''}${y ? ` <a href="/?watch=${HOST.id}:${m.k}" target="_blank" style="color:var(--cy)">觀看</a>` : ''}</div></div>`; }).join('')}</div>`;
   }).join('');
   const cd = st.next_at ? Math.max(0, Math.ceil((st.next_at - t) / 1000)) : null;
   const live2 = st.busyUntil && t < st.busyUntil, run = HOST.status === 'running';
@@ -447,7 +450,7 @@ function renderHost() {
   else main = `<p class="mute" style="margin:0">比賽結束，冠軍是</p><div class="champ">${esc(st.names[st.champion] || '')}</div>
       <div class="row" style="margin:12px 0"><a class="btn hot big" href="/?award=${HOST.id}" target="_blank" style="text-decoration:none">播放頒獎典禮（可以投影）</a><button class="btn big" id="hgrade">看期末成績</button><button class="btn ghost" id="hnew">舉辦新的比賽</button></div>
       <h3>名次</h3><ol style="columns:2 220px;margin:0">${Object.entries(st.placements).sort((a, b) => a[1] - b[1]).map(([id, p]) => `<li value="${p}">${esc(st.names[id])}</li>`).join('')}</ol>`;
-  const html = `<div class="card"><div class="row"><h2 style="margin:0">${esc(HOST.name)}</h2><span class="mute">${st.players.length} 位參賽・已打完 ${st.wave} 輪${run && st.budget ? `・預計 ${hhmm(st.budget.end_at)} 結束` : ''}</span></div>
+  const html = `<div class="card"><div class="row"><h2 style="margin:0">${esc(HOST.name)}</h2><span class="mute">${st.players.length} 位參賽・已打完 ${st.wave - (live2 ? 1 : 0)} 輪${run && st.budget ? `・預計 ${hhmm(st.budget.end_at)} 結束` : ''}</span></div>
     ${run ? '<p style="color:var(--or);margin:6px 0 0">比賽進行時請不要關掉這個頁面（不小心關掉的話，重新打開後台就會接著進行）。</p>' : ''}
     <div style="margin-top:12px">${main}</div><div class="msg" id="hmsg"></div>
     <details class="fold bracket" style="margin-top:16px" ${wasOpen ? 'open' : ''}><summary>看完整賽程表（每一場都可以點「觀看」開直播）</summary><h3>勝部</h3><div class="lanes">${lane('W')}</div><h3>敗部（輸一場的同學）</h3><div class="lanes">${lane('L')}</div><h3>決賽</h3><div class="lanes">${lane('G')}</div></details>
@@ -462,7 +465,9 @@ function renderHost() {
   }
   if ($('evHost').dataset.key === key) return;
   $('evHost').onclick = null; $('evHost').oninput = null; $('evHost').onchange = null;
+  const sc = [...document.querySelectorAll('#evHost .lanes')].map(x => x.scrollLeft);
   $('evHost').dataset.key = key; $('evHost').innerHTML = html;
+  document.querySelectorAll('#evHost .lanes').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
   if ($('hplus')) $('hplus').onclick = async () => { if (st.next_at) { st.next_at += 60000; await saveHost(); renderHost(); } };
   if ($('hminus')) $('hminus').onclick = async () => { if (st.next_at) { st.next_at = Math.max(serverNow(), st.next_at - 60000); await saveHost(); renderHost(); } };
   if ($('hend')) $('hend').onclick = async () => { const v = prompt('比賽要在幾點幾分結束？（例如 15:40）', hhmm(st.budget.end_at)); const m = v && v.match(/^(\d{1,2})[:：](\d{2})$/); if (!m) return; const d = new Date(serverNow()); d.setHours(+m[1], +m[2], 0, 0); st.budget.end_at = d.getTime(); if (st.next_at) { st.cur_prep = planPrep(st); st.next_at = serverNow() + st.cur_prep * 60000; } await saveHost(); renderHost(); };

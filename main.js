@@ -895,6 +895,7 @@ async function loadEvent(id, quiet) {
       if (r.same) { renderEvMsg(); return; }
       EV = r;
     } else EV = await api('event?id=' + id);
+    EV.matches.forEach(m => { if (m.start_at && m.start_at + (m.dur || 0) > serverNow()) m.winner = null; }); // 老師帳號看也一樣，播完才揭曉
     renderEvent();
     if (EV.event.status === 'done' && EV.event.data.placements && mode === 'events' && !awSeen(EV.event.id)) startAward(EV.event.id);
   } catch (e) { if (!quiet) toast(e.message, 4000); }
