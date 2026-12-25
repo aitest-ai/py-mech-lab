@@ -640,7 +640,7 @@ function finishBattle() {
   const res = B.res, win = res.winner === 0, ctx = B.ctx, wname = res.winner === 0 ? B.a.name : B.b.name;
   tags.forEach(t => t.style.display = 'none'); bubs.forEach(t => t.style.display = 'none'); drawCast(null);
   let title = (ctx.event || ctx.replay) ? `${wname} 獲勝` : win ? '勝利' : '落敗', extra = '';
-  if (ctx.pvp) extra = `<p style="font-family:var(--hud);font-size:18px">積分 ${Math.round(ctx.rating)}（<span class="${ctx.delta >= 0 ? 'win' : 'lose'}">${ctx.delta >= 0 ? '+' : ''}${ctx.delta}</span>）</p>`;
+  if (ctx.pvp) extra = USER.test ? '<p style="font-family:var(--hud);font-size:18px">測試帳號，不計積分</p>' : `<p style="font-family:var(--hud);font-size:18px">積分 ${Math.round(ctx.rating)}（<span class="${ctx.delta >= 0 ? 'win' : 'lose'}">${ctx.delta >= 0 ? '+' : ''}${ctx.delta}</span>）</p>`;
   if (win && ctx.chapter && !S.cleared.includes(ctx.chapter)) { S.cleared.push(ctx.chapter); save(); extra = `<p style="color:var(--ok)">${esc(CHAPTERS[ctx.chapter - 1].name)} 完成！${ctx.chapter < 3 ? '下一章已解鎖。' : 'PVP、戰術晶片和外觀工坊已開放。'}</p>`; }
   const last = res.rounds[res.rounds.length - 1];
   const how = last.by === 'steps' ? '<p>最後一局血量一樣，比程式執行步數決勝。</p>' : '';
@@ -719,7 +719,7 @@ async function refreshPvp() {
   try {
     const [b, h] = await Promise.all([api('board'), api('pvp/history')]);
     const meRow = b.rows.find(r => r.id === USER.id);
-    $('pvpMe').textContent = meRow ? `我的積分 ${Math.round(meRow.rating)}・第 ${b.rows.indexOf(meRow) + 1} 名` : allInstalled() ? '機甲登錄中…' : '六個模組裝好就能上場';
+    $('pvpMe').textContent = USER.test ? '測試帳號：可以對戰，不計積分' : meRow ? `我的積分 ${Math.round(meRow.rating)}・第 ${b.rows.indexOf(meRow) + 1} 名` : allInstalled() ? '機甲登錄中…' : '六個模組裝好就能上場';
     $('pvpBoard').innerHTML = '<tr><th>#</th><th>駕駛員</th><th class="num">積分</th><th class="num">勝／場</th></tr>' + (b.rows.map((r, i) => `<tr class="${r.id === USER.id ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.name)}</td><td class="num">${Math.round(r.rating)}</td><td class="num">${r.wins}／${r.games}</td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--mute)">還沒有同學的機甲上場</td></tr>');
     $('pvpHist').innerHTML = '<tr><th>時間</th><th>對手</th><th>結果</th><th class="num">積分</th><th></th></tr>' + (h.rows.map(r => {
       const iamA = r.a === USER.id, opp = iamA ? (r.npc ? (NPCS[r.npc] ? NPCS[r.npc].name + '（電腦）' : r.npc) : r.bn) : r.an + '（向你挑戰）';

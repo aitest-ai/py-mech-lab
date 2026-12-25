@@ -174,7 +174,7 @@ async def refresh_roster(ctx, st):
     """預約的比賽：開打時重新抓已經完成整備的同學"""
     au = st.get("auto")
     if not au: return False
-    sql = "SELECT u.id, u.name, u.login FROM loadouts l JOIN users u ON u.id=l.user_id WHERE l.ready=1 AND u.role='student' AND u.active=1 AND lower(u.login) NOT LIKE 'demo-%'"
+    sql = "SELECT u.id, u.name, u.login FROM loadouts l JOIN users u ON u.id=l.user_id WHERE l.ready=1 AND u.role='student' AND u.active=1 AND u.test IS NOT 1 AND lower(u.login) NOT LIKE 'demo-%'"
     args = ()
     if au["scope"] == "cls": sql += " AND u.id IN (SELECT user_id FROM class_members WHERE class_id=?)"; args = (int(au["class_id"]),)
     elif au["scope"] == "term": sql += " AND u.id IN (SELECT m.user_id FROM class_members m JOIN classes c ON c.id=m.class_id WHERE c.term=?)"; args = (au["term"],)

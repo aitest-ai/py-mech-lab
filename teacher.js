@@ -12,7 +12,7 @@ const fmt = t => { if (!t) return '–'; const d = new Date(t); return `${d.getM
 const mins = ms => Math.round((ms || 0) / 60000);
 let ME = null, DATA = null, PY = null, CLASSES = [], CUR = 0, IS_ADMIN = false;
 const cq = (p, k = '?') => CUR ? `${p}${k}class=${CUR}` : p;
-const isDemo = u => /^demo-/i.test((u && u.login) || ''); // 示範帳號：功能和學生一樣，但不參加淘汰賽
+const isDemo = u => !!(u && u.test) || /^demo-/i.test((u && u.login) || ''); // 測試帳號：可以練習和對戰，但不計積分、不參加淘汰賽
 const noDemo = d => d && { ...d, rows: d.rows.filter(x => !isDemo(x)) };
 const clsLabel = c => c ? ((c.term ? c.term + ' ' : '') + c.name) : '全部學生';
 const curCls = () => CLASSES.find(c => c.id === CUR);
@@ -79,9 +79,9 @@ function renderStudents() {
   const all = Object.values(AG);
   const th = (k, n, c = '') => `<th data-k="${k}" class="${c}">${n}${sortK === k ? (sortD > 0 ? ' ▲' : ' ▼') : ''}</th>`;
   $('stbl').innerHTML = `<tr>${th('login', '學號')}${th('name', '姓名')}${th('mods', '機甲進度')}${th('rating', 'PVP 積分', 'num')}${th('time', '寫程式（分鐘）', 'num')}${th('seen', '最近上線')}<th>提醒</th><th></th></tr>` +
-    rows.map(x => { const n = SLOTS.filter(s => x.mods[s]).length; return `<tr data-d="${x.u.id}" style="cursor:pointer"><td class="mono">${esc(x.u.login)}</td><td>${esc(x.u.name)}${isDemo(x.u) ? ' <span class="ok-chip" style="background:#52f6ff22;color:var(--cy)">示範帳號・不參加淘汰賽</span>' : ''}${x.u.must_change ? ' <span class="mute">（還沒登入過）</span>' : ''}</td>
-      <td><div class="prog"><div class="bar"><i style="width:${n / 6 * 100}%"></i></div><span>${n}/6</span>${x.lo && x.lo.ready ? '<span class="ok-chip">可以比賽</span>' : ''}</div></td>
-      <td class="num">${x.lo && x.lo.ready ? Math.round(x.lo.rating) : '–'}</td><td class="num">${mins(x.tel.ms)}</td>
+    rows.map(x => { const n = SLOTS.filter(s => x.mods[s]).length; return `<tr data-d="${x.u.id}" style="cursor:pointer"><td class="mono">${esc(x.u.login)}</td><td>${esc(x.u.name)}${isDemo(x.u) ? ' <span class="ok-chip" style="background:#52f6ff22;color:var(--cy)">測試帳號・不計積分、不參加淘汰賽</span>' : ''}${x.u.must_change ? ' <span class="mute">（還沒登入過）</span>' : ''}</td>
+      <td><div class="prog"><div class="bar"><i style="width:${n / 6 * 100}%"></i></div><span>${n}/6</span>${x.lo && x.lo.ready && !isDemo(x.u) ? '<span class="ok-chip">可以比賽</span>' : ''}</div></td>
+      <td class="num">${x.lo && x.lo.ready && !isDemo(x.u) ? Math.round(x.lo.rating) : '–'}</td><td class="num">${mins(x.tel.ms)}</td>
       <td class="mute">${fmt(x.u.last_seen)}</td><td>${x.flags.length ? '<span class="flag">建議看看過程</span>' : ''}</td>
       <td><button class="btn sm">查看</button></td></tr>`; }).join('') || `<tr><td colspan="8" class="mute">${all.length ? '找不到符合的學生。' : IS_ADMIN ? '這個班級還沒有學生，可以到「管理」匯入名單。' : '您的班級還沒有學生，請聯絡系統管理員。'}</td></tr>`;
 }
@@ -478,7 +478,7 @@ async function calcGrades() {
   $('wsave').onclick = async () => { const w = Object.fromEntries(Object.keys(W0).map(k => [k, +document.querySelector(`[data-w="${k}"]`).value || 0])); await api('t/settings', { key: 'g_weights', value: w }); SET.g_weights = w; calcGrades(); };
   let place = null, nPl = 0;
   if ($('gEv').value) { const d = await api('event?id=' + $('gEv').value); place = d.event.data.placements; nPl = d.event.data.players ? d.event.data.players.length : 0; }
-  const ready = Object.values(AG).filter(x => x.lo && x.lo.ready).map(x => x.lo.rating).sort((a, b) => a - b);
+  const ready = Object.values(AG).filter(x => x.lo && x.lo.ready && !isDemo(x.u)).map(x => x.lo.rating).sort((a, b) => a - b);
   GRADES = Object.values(AG).filter(x => !isDemo(x.u)).sort((a, b) => a.u.login.localeCompare(b.u.login)).map(x => {
     const modS = SLOTS.reduce((a, s) => { const m = x.mods[s]; const r = m ? (m.v_rank && m.v_rank !== 'X' ? m.v_rank : m.v_rank === 'X' ? null : m.rank) : null; return a + (RP[r] || 0); }, 0) / 6;
     const typed = x.tel.typed || 0, pasted = x.tel.pasted || 0, ratio = typed + pasted ? typed / (typed + pasted) : 0;
