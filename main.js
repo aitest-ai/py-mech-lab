@@ -46,12 +46,10 @@ const ranks = () => Object.fromEntries(Object.entries(S.mods).filter(([, v]) => 
 const allInstalled = () => SLOTS.every(s => S.mods[s] && S.mods[s].rank);
 const mySpec = () => ({ mods: Object.fromEntries(Object.entries(S.mods).map(([k, v]) => [k, v.src])), ranks: ranks(), tactic: allInstalled() ? S.tactic : null });
 const look = () => S.paint || 'hero';
-/* 機甲上場資料：把模組與戰術晶片編譯成 bytecode 上傳（對手看不到原始碼） */
+/* 機甲上場資料：伺服器用已安裝的模組組成，這裡只送戰術晶片與外觀 */
 async function publishLoadout() {
-  const r = pyCall('bundle_bc', JSON.stringify(mySpec().mods), allInstalled() ? (S.tactic || '') : '');
-  if (!r.ok) { toast('上傳機甲失敗：' + r.errors[0], 5000); return; }
-  try { const x = await api('loadout', { bc: r.bc, ranks: ranks(), paint: S.paint }); if (x.ready && !(LO && LO.ready)) toast('機甲可以上場 PVP 了！', 3000); LO = Object.assign(LO || { rating: 1000, games: 0, wins: 0 }, { ready: x.ready }); }
-  catch (e) { toast('上傳機甲失敗：' + e.message, 5000); }
+  try { const x = await api('loadout', { ranks: ranks(), tactic: allInstalled() ? S.tactic || null : null, paint: S.paint }); if (x.ready && !(LO && LO.ready)) toast('機甲可以上場 PVP 了！', 3000); LO = Object.assign(LO || { rating: 1000, games: 0, wins: 0 }, { ready: x.ready }); }
+  catch (e) { toast('上傳機甲失敗：' + e.message, 5000); return e.message; }
 }
 /* ---------- 學習歷程紀錄：打字、貼上、刪除、專注時間、測試次數 ---------- */
 const TEL = {};
@@ -402,12 +400,15 @@ $('tRun').onclick = () => {
     }
   }, 30);
 };
-$('tInstall').onclick = () => {
+$('tInstall').onclick = async () => {
   if (!lastGrade || !lastGrade.rank) return;
   const slot = focusSlot, m = MODS.find(x => x.slot === slot);
   const prev = S.mods[slot] && S.mods[slot].rank;
-  S.mods[slot] = { src: tCode.value, rank: lastGrade.rank, steps: lastGrade.steps, nodes: lastGrade.nodes }; delete S.drafts[slot]; save();
-  logVersion({ slot, kind: 'install', src: tCode.value, passed: lastGrade.passed, total: lastGrade.total, rank: lastGrade.rank, steps: lastGrade.steps, nodes: lastGrade.nodes, used: lastGrade.used }).then(() => publishLoadout());
+  const src0 = tCode.value; $('tInstall').disabled = true;
+  try { await api('version', { slot, kind: 'install', src: src0, passed: lastGrade.passed, total: lastGrade.total, rank: lastGrade.rank }); }
+  catch (e) { $('tInstall').disabled = false; toast('沒有安裝成功：' + e.message, 6000); return; }
+  S.mods[slot] = { src: src0, rank: lastGrade.rank, steps: lastGrade.steps, nodes: lastGrade.nodes }; delete S.drafts[slot]; save();
+  publishLoadout();
   flushTel(); layer('term', false); mode = 'install'; focusSlot = null;
   installAnim(slot, () => { toast(`${m.part} 安裝完成：${lastGrade.rank} 級${prev && prev !== lastGrade.rank ? `（原本 ${prev}）` : ''}`); mode = 'hangar'; renderHangar(); });
 };
@@ -460,7 +461,7 @@ document.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => {
 function openTac() { renderTacMods(); renderTacGuide(); if (innerWidth <= 900) $('tacBody').classList.add('nohelp'); $('tacCode').value = S.tactic || DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); $('tacMsg').textContent = S.tactic ? '目前已裝上你的戰術晶片。' : '目前是預設戰術，可以直接改寫。'; layer('tac'); }
 $('tacClose').onclick = () => { flushTel(); layer('tac', false); };
 $('tacReset').onclick = () => { $('tacCode').value = DEFAULT_TACTIC; gutter($('tacCode'), $('tacGut')); };
-$('tacSave').onclick = () => {
+$('tacSave').onclick = async () => {
   const src = $('tacCode').value;
   const r = pyCall('battle', JSON.stringify({ mods: mySpec().mods, ranks: ranks(), tactic: src }), JSON.stringify({ npc: 't1' }), 7);
   telTouch('tactic').tests++;
@@ -468,8 +469,10 @@ $('tacSave').onclick = () => {
   logVersion({ slot: 'tactic', kind: errs.length ? 'test' : 'install', src, err: errs[0] || null, steps: r.ok ? Math.round(r.avg_steps[0]) : null });
   if (!r.ok) { $('tacMsg').innerHTML = `<span style="color:#ffb3c0">${esc(r.errors.join('；'))}</span>`; return; }
   if (errs.length) { $('tacMsg').innerHTML = `<span style="color:#ffb3c0">試跑時出錯：${esc(errs[0])}</span>`; return; }
-  S.tactic = src === DEFAULT_TACTIC ? null : src; save(); publishLoadout();
-  $('tacMsg').innerHTML = `<span style="color:var(--ok)">晶片已裝上。試跑平均每回合 ${r.avg_steps[0]} 步。</span>`; renderHangar();
+  const old = S.tactic; S.tactic = src === DEFAULT_TACTIC ? null : src;
+  $('tacMsg').textContent = '安裝中…'; const bad = allInstalled() ? await publishLoadout() : null;
+  if (bad) { S.tactic = old; $('tacMsg').innerHTML = `<span style="color:#ffb3c0">${esc(bad)}</span>`; return; }
+  save(); $('tacMsg').innerHTML = `<span style="color:var(--ok)">晶片已裝上。試跑平均每回合 ${r.avg_steps[0]} 步。</span>`; renderHangar();
 };
 
 /* ================= 對戰 ================= */
@@ -733,22 +736,15 @@ async function pvpGo() {
   $('pvpGo').disabled = true; $('pvpGo').textContent = '配對中…';
   try {
     if (!LO || !LO.ready) await publishLoadout();
-    const d = await api('pvp/start', {});
-    const opp = d.npc ? { npc: d.npc } : { ranks: d.opp.ranks, bc: d.opp.bc };
-    const res = pyCall('battle', JSON.stringify({ ranks: d.me.ranks, bc: d.me.bc }), JSON.stringify(opp), d.seed);
-    if (!res.ok) throw new Error(res.errors[0]);
-    const f = await api('pvp/finish', { id: d.id, winner: res.winner, wins: res.wins, steps: res.avg_steps });
+    const d = await api('pvp/fight', {}), res = d.res; // 配對、勝負、積分都由伺服器決定
     const bm = d.npc ? { name: NPCS[d.npc].name, desc: '電腦機甲', palette: NPCS[d.npc].palette, ranks: NPCS[d.npc].ranks } : { name: d.opp.name, desc: `積分 ${Math.round(d.opp.rating)}`, palette: d.opp.paint || 'crimson', ranks: d.opp.ranks };
-    playBattle({ res, a: { name: S.pilot, palette: d.me.paint || look(), ranks: d.me.ranks }, b: bm, key: null, ctx: { pvp: true, delta: f.delta, rating: f.rating } });
+    playBattle({ res, a: { name: S.pilot, palette: d.me.paint || look(), ranks: d.me.ranks }, b: bm, key: null, ctx: { pvp: true, delta: d.delta, rating: d.rating } });
   } catch (e) { toast(e.message, 4500); }
   $('pvpGo').disabled = !allInstalled(); $('pvpGo').textContent = '配對對手';
 }
 async function replayPvp(id) {
   try {
-    const d = await api('pvp/replay?id=' + id), m = d.match;
-    const sa = { ranks: d.a.ranks, bc: d.a.bc }, sb = m.npc ? { npc: m.npc } : { ranks: d.b.ranks, bc: d.b.bc };
-    const res = pyCall('battle', JSON.stringify(sa), JSON.stringify(sb), m.seed);
-    if (!res.ok) throw new Error(res.errors[0]);
+    const d = await api('pvp/replay?id=' + id), m = d.match, res = d.res;
     const bm = m.npc ? { name: NPCS[m.npc].name, desc: '電腦機甲', palette: NPCS[m.npc].palette, ranks: NPCS[m.npc].ranks } : { name: d.b.name, palette: d.b.paint || 'crimson', ranks: d.b.ranks };
     playBattle({ res, a: { name: d.a.name, palette: d.a.paint || 'hero', ranks: d.a.ranks }, b: bm, key: null, ctx: { replay: true, label: 'PVP 重播' } });
   } catch (e) { toast(e.message, 4000); }

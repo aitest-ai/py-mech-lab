@@ -189,28 +189,52 @@ async def refresh_roster(ctx, st):
 
 
 async def play_wave(ctx, st):
-    E, fresh = ctx.engine, False
+    fresh = False
     if not st["wave"]: fresh = await refresh_roster(ctx, st)
     ready = settle(st)
     if not ready: return await finish(ctx, st)
     ids = sorted({x for m in ready for x in (m["a"], m["b"])})
     lst = dumps(ids)
-    mods = await ctx.q("SELECT user_id, slot, src FROM modules WHERE user_id IN (SELECT value FROM json_each(?))", lst)
-    saves = {r["user_id"]: json.loads(r["data"]) for r in await ctx.q("SELECT user_id, data FROM saves WHERE user_id IN (SELECT value FROM json_each(?))", lst)}
-    src, ranks = {i: {} for i in ids}, {i: {} for i in ids}
-    for m in mods:  # 重新評等：只採用伺服器自己測出來的結果
-        try: g = json.loads(E["grade"](m["slot"], m["src"]))
-        except Exception: g = {}
-        if g.get("ok") and g.get("rank"): src[m["user_id"]][m["slot"]] = m["src"]; ranks[m["user_id"]][m["slot"]] = g["rank"]
-    spec = lambda i, tac=True: dumps({"mods": src[i], "ranks": ranks[i], "tactic": (saves.get(i, {}).get("tactic") if tac and all(s in ranks[i] for s in SLOTS) else None)})
-    meta = lambda i, pal: {"name": st["names"][str(i)], "palette": saves.get(i, {}).get("paint") or pal, "ranks": ranks[i]}
+    # 用伺服器檢查過的上場版本（模組、評等、戰術晶片、外觀）；瀏覽器無法直接改到這裡
+    lo = {r["user_id"]: r for r in await ctx.q("SELECT l.user_id, v.src, v.bc, v.ranks, v.paint FROM loadouts l JOIN loadout_versions v ON v.id=l.ver WHERE l.user_id IN (SELECT value FROM json_each(?))", lst)}
+
+    def spec(i, mode=0):  # mode 1：不用戰術晶片；2：連模組都換成陽春版
+        r = lo.get(i)
+        if not r: return {"ranks": {}, "mods": {}, "tactic": None}
+        ranks = json.loads(r["ranks"])
+        if mode == 2: return {"ranks": ranks, "mods": {}, "tactic": None}
+        if r["src"]:
+            x = json.loads(r["src"])
+            return {"ranks": ranks, "mods": x["mods"], "tactic": None if mode else x["tactic"]}
+        bc = json.loads(r["bc"])
+        if mode: bc.pop("tactic", None)
+        return {"ranks": ranks, "bc": bc}
+
+    def meta(i, pal):
+        r = lo.get(i)
+        return {"name": st["names"][str(i)], "palette": (json.loads(r["paint"] or "null") if r else None) or pal, "ranks": json.loads(r["ranks"]) if r else {}}
+
+    async def fight(m, seed):  # 算不完的程式不能拖垮整場比賽：逐步退回陽春版
+        for mode in (0, 1, 2):
+            try:
+                r = await ctx.judge({"op": "battle", "a": spec(m["a"], mode), "b": spec(m["b"], mode), "seed": seed})
+                if not r.get("ok"): continue
+            except Exception: continue
+            if mode:  # 換成陽春版才算得完，表示是程式的問題（裁判本身沒回應時不會記到學生身上）
+                for u in (m["a"], m["b"]): await ctx.q("INSERT INTO audit (user_id,kind,level,info,n,created_at,last_at) VALUES (?,'battle_fail',1,?,1,?,?)", u, "淘汰賽 " + m["label"] + "：程式算不完，改用陽春版", ctx.now(), ctx.now())
+            return r
+        raise RuntimeError("裁判沒有回應")
+
     rows, done = [], []
-    for m in ready:
-        a, b, seed = m["a"], m["b"], random.randint(1, 99999)
-        res = json.loads(E["battle"](spec(a), spec(b), seed))
-        if not res["ok"]: res = json.loads(E["battle"](spec(a, False), spec(b, False), seed))  # 戰術晶片有錯：改用預設戰術
-        dur = sum((len(r["turns"]) + 2) * 1000 for r in res["rounds"]) + 1500
-        done.append((m, res, dur))
+    todo = [(m, random.randint(1, 99999)) for m in ready]
+    for k in range(0, len(todo), 5):
+        part = todo[k:k + 5]
+        try:
+            rs = (await ctx.judge({"op": "multi", "jobs": [{"op": "battle", "a": spec(m["a"]), "b": spec(m["b"]), "seed": sd} for m, sd in part]}))["r"]
+        except Exception: rs = [None] * len(part)
+        for (m, sd), res in zip(part, rs):
+            if not res or not res.get("ok"): res = await fight(m, sd)
+            done.append((m, res, sum((len(r["turns"]) + 2) * 1000 for r in res["rounds"]) + 1500))
     start = ctx.now() + LEAD
     end = start
     for m, res, dur in done:

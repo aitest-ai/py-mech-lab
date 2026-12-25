@@ -53,11 +53,16 @@ function agg() {
   DATA.tel.forEach(t => M[t.user_id] && (M[t.user_id].tel = t));
   DATA.ver.forEach(v => M[v.user_id] && (M[v.user_id].ver = v));
   DATA.lo.forEach(l => M[l.user_id] && (M[l.user_id].lo = l));
+  (DATA.aud || []).forEach(l => M[l.user_id] && (M[l.user_id].aud = l));
+  (DATA.ver || []).forEach(l => M[l.user_id] && (M[l.user_id].ver = l));
   DATA.sv.forEach(s => M[s.user_id] && (M[s.user_id].sv = s));
   Object.values(M).forEach(x => {
     const typed = x.tel.typed || 0, pasted = x.tel.pasted || 0, nmod = Object.keys(x.mods).length;
     x.ratio = typed + pasted ? typed / (typed + pasted) : null;
     x.flags = [];
+    if (x.aud) x.flags.push([x.aud.lv >= 3 ? '疑似作弊' : '數據異常', 'warn']);
+    if (x.ver && x.ver.len > typed + pasted + 400 && x.ver.len > 2 * (typed + pasted)) x.flags.push(['程式來源不明', 'warn']);
+    if (x.ver && (typed > 3000 && typed > 25 * (x.ver.len || 1) || x.tel.ms > 45 * 60000 && x.ver.n < 4)) x.flags.push(['紀錄互相矛盾', 'warn']);
     if (pasted > 200 && pasted > typed) x.flags.push(['大量貼上', '']);
     if (nmod >= 2 && typed < 80) x.flags.push(['打字很少', 'warn']);
   });
@@ -148,6 +153,18 @@ async function verifyAll(say) { // 用學生的原始碼在這台電腦重新跑
 }
 
 /* ---------- 個別歷程 ---------- */
+const AUD = { login: '登入', login_fail: '有人多次輸入錯誤密碼', flood: '短時間大量送出請求', not_page: '不是從網站頁面送出', fast_test: '測試次數異常密集', judge_fail: '程式算不完', rank_diff: '回報的評等和伺服器測試不同', tel_over: '回報的寫程式時間或字數超過實際', loadout_diff: '回報的機甲評等不符', bad_tactic: '戰術晶片沒通過檢查', old_finish: '嘗試自行回報 PVP 勝負', pvp_fast: '冷卻時間內重複配對', day_limit: '達到每日天梯上限', bot_rhythm: '配對間隔固定，疑似自動程式', battle_fail: '對戰算不完', pvp_forged: 'PVP 勝負與重算結果不符（已更正）' };
+const flat = v => v === null ? '沒通過' : Array.isArray(v) ? v.join(' 比 ') : typeof v === 'object' ? Object.entries(v).map(([k, y]) => (SN[k] || k) + ' ' + flat(y)).join('、') : String(v);
+const infoTxt = t => { try { const o = JSON.parse(t); return o && typeof o === 'object' ? Object.entries(o).filter(([, v]) => v !== '').map(([k, v]) => (k === 'slot' ? '模組' : k) + '：' + (k === 'slot' ? SN[v] || v : flat(v))).join('；') : String(t || ''); } catch (e) { return String(t || ''); } };
+function audHtml(d, id) {
+  const a = d.audit || [], bad = a.filter(x => x.level >= 1), log = a.filter(x => x.kind === 'login' || x.kind === 'login_fail'), open = bad.filter(x => x.level >= 2 && !x.ok);
+  const br = ua => /Edg/.test(ua) ? 'Edge' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Firefox/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : ua ? ua.slice(0, 24) : '不明';
+  const row = x => `<tr><td>${fmt(x.last_at)}</td><td>${x.level >= 3 ? '<span class="flag warn">疑似作弊</span>' : x.level === 2 ? '<span class="flag warn">異常</span>' : '<span class="mute">注意</span>'}</td><td>${esc(AUD[x.kind] || x.kind)}${x.n > 1 ? ` <span class="mute">${x.n} 次</span>` : ''}</td><td class="mute" style="max-width:380px;overflow-wrap:anywhere">${esc(infoTxt(x.info))}</td><td class="mute">${esc(x.ip || '')}<br>${esc(br(x.ua || ''))}</td><td>${x.ok ? '已處理' : ''}</td></tr>`;
+  return `<div class="card"><div class="row"><h2 style="margin:0">系統異常紀錄</h2><span class="sp"></span>${open.length ? `<button class="btn sm ghost" data-aok="${id}" data-upto="${Math.max(...a.map(x => x.id))}">標示為已處理</button>` : ''}</div>
+    ${bad.length ? `<table><tr><th>時間</th><th>程度</th><th>事件</th><th>內容</th><th>來源</th><th></th></tr>${bad.map(row).join('')}</table>` : '<p class="mute">沒有異常。</p>'}
+    <details class="fold" style="margin-top:8px"><summary>登入紀錄（${log.length}）</summary><table><tr><th>時間</th><th>次數</th><th>來源</th><th>瀏覽器</th></tr>${log.map(x => `<tr><td>${fmt(x.last_at)}${x.kind === 'login_fail' ? ' <span class="mute">密碼錯誤多次</span>' : ''}</td><td>${x.n}</td><td class="mono">${esc(x.ip || '')}</td><td>${esc(br(x.ua || ''))}</td></tr>`).join('')}</table></details></div>`;
+}
+document.addEventListener('click', async e => { const b = e.target.closest('[data-aok]'); if (!b) return; b.disabled = true; try { await api('t/audit/ok', { id: +b.dataset.aok, upto: +b.dataset.upto }); await loadStudents(); openDetail(+b.dataset.aok); } catch (er) { alert(er.message); } });
 async function openDetail(id) {
   $('drawer').hidden = false; $('detail').innerHTML = '<div class="card">載入中…</div>';
   const d = await api('t/student?id=' + id), u = d.user, x = AG[id];
@@ -166,8 +183,9 @@ async function openDetail(id) {
   };
   const slots = SLOTS.concat(['tactic', 'paint']).filter(s => bySlot[s] || telBy[s]);
   $('detail').innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${esc(u.name)} <span class="mute mono">${esc(u.login)}</span></h2><span class="mute">${esc(u.grp || '')}・最近上線 ${fmt(u.last_seen)}</span><span class="sp"></span>${(x ? x.flags : []).map(([f, c]) => `<span class="flag ${c}">${f}</span>`).join('')}<button class="btn sm ghost" data-r="${u.id}">忘記密碼？重設成學號</button></div>
-    <div class="kpi" style="margin-top:10px"><div><span class="mute">專注寫程式</span><b>${mins(sum('active_ms'))} 分</b></div><div><span class="mute">自己打的字</span><b>${sum('typed')}</b></div><div><span class="mute">貼上的字</span><b>${sum('pasted')}</b><span class="mute">${sum('paste_events')} 次</span></div><div><span class="mute">執行測試</span><b>${sum('tests')} 次</b></div><div><span class="mute">程式版本</span><b>${d.versions.length}</b></div><div><span class="mute">PVP</span><b>${d.pvp.length} 場</b></div></div></div>
-    ${slots.map(s => { const t = telBy[s] || {}, m = d.mods.find(q => q.slot === s); return `<details class="card fold"><summary style="color:var(--ink)"><span class="row" style="display:inline-flex"><b style="font-size:16px">${SN[s]}</b>${m ? `<span class="rk ${m.v_rank || m.rank} ${m.v_rank ? 'v' : ''}">${m.v_rank || m.rank}</span><span class="mute">安裝於 ${fmt(m.updated_at)}</span>` : ''}<span class="mute">專注 ${mins(t.ms)} 分・打字 ${t.typed || 0}・貼上 ${t.pasted || 0}（${t.pe || 0} 次）・測試 ${t.tests || 0} 次・${(bySlot[s] || []).length} 個版本</span></span></summary>${verHtml(s)}</details>`; }).join('')}
+    <div class="kpi" style="margin-top:10px"><div><span class="mute">專注寫程式</span><b>${mins(sum('active_ms'))} 分</b></div><div><span class="mute">自己打的字</span><b>${sum('typed')}</b></div><div><span class="mute">貼上的字</span><b>${sum('pasted')}</b><span class="mute">${sum('paste_events')} 次</span></div><div><span class="mute">執行測試</span><b>${d.versions.filter(v => v.kind === 'test').length} 次</b></div><div><span class="mute">程式版本</span><b>${d.versions.length}</b></div><div><span class="mute">PVP</span><b>${d.pvp.length} 場</b></div></div></div>
+    ${audHtml(d, id)}
+    ${slots.map(s => { const t = telBy[s] || {}, m = d.mods.find(q => q.slot === s); return `<details class="card fold"><summary style="color:var(--ink)"><span class="row" style="display:inline-flex"><b style="font-size:16px">${SN[s]}</b>${m ? `<span class="rk ${m.v_rank || m.rank} ${m.v_rank ? 'v' : ''}">${m.v_rank || m.rank}</span><span class="mute">安裝於 ${fmt(m.updated_at)}</span>` : ''}<span class="mute">專注 ${mins(t.ms)} 分・打字 ${t.typed || 0}・貼上 ${t.pasted || 0}（${t.pe || 0} 次）・測試 ${(bySlot[s] || []).filter(v => v.kind === 'test').length} 次・${(bySlot[s] || []).length} 個版本</span></span></summary>${verHtml(s)}</details>`; }).join('')}
     <div class="card"><h2>PVP 紀錄</h2><table><tr><th>時間</th><th>對手</th><th>結果</th><th class="num">積分變化</th></tr>${d.pvp.map(p => { const a = p.a === id, won = a ? p.winner === 0 : p.winner === 1; return `<tr><td>${fmt(p.done_at)}</td><td>${esc(a ? (p.npc ? '電腦對手' : p.bn) : p.an)}</td><td>${won ? '勝' : '敗'}</td><td class="num">${a ? p.delta : -p.delta}</td></tr>`; }).join('') || '<tr><td colspan="4" class="mute">沒有</td></tr>'}</table></div>`;
 }
 
