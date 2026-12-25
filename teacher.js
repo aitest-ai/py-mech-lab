@@ -60,11 +60,7 @@ function agg() {
     const typed = x.tel.typed || 0, pasted = x.tel.pasted || 0, nmod = Object.keys(x.mods).length;
     x.ratio = typed + pasted ? typed / (typed + pasted) : null;
     x.flags = [];
-    if (x.aud) x.flags.push([x.aud.lv >= 3 ? '疑似作弊' : '數據異常', 'warn']);
-    if (x.ver && x.ver.len > typed + pasted + 400 && x.ver.len > 2 * (typed + pasted)) x.flags.push(['程式來源不明', 'warn']);
-    if (x.ver && (typed > 3000 && typed > 25 * (x.ver.len || 1) || x.tel.ms > 45 * 60000 && x.ver.n < 4)) x.flags.push(['紀錄互相矛盾', 'warn']);
-    if (pasted > 200 && pasted > typed) x.flags.push(['大量貼上', '']);
-    if (nmod >= 2 && typed < 80) x.flags.push(['打字很少', 'warn']);
+    if (x.aud && !isDemo(x.u)) x.flags.push(['疑似作弊', 'warn']); // 只標無法用正常操作解釋的情況，其他只留紀錄
   });
   return M;
 }
@@ -82,7 +78,7 @@ function renderStudents() {
     rows.map(x => { const n = SLOTS.filter(s => x.mods[s]).length; return `<tr data-d="${x.u.id}" style="cursor:pointer"><td class="mono">${esc(x.u.login)}</td><td>${esc(x.u.name)}${isDemo(x.u) ? ' <span class="ok-chip" style="background:#52f6ff22;color:var(--cy)">測試帳號・不計積分、不參加淘汰賽</span>' : ''}${x.u.must_change ? ' <span class="mute">（還沒登入過）</span>' : ''}</td>
       <td><div class="prog"><div class="bar"><i style="width:${n / 6 * 100}%"></i></div><span>${n}/6</span>${x.lo && x.lo.ready && !isDemo(x.u) ? '<span class="ok-chip">可以比賽</span>' : ''}</div></td>
       <td class="num">${x.lo && x.lo.ready && !isDemo(x.u) ? Math.round(x.lo.rating) : '–'}</td><td class="num">${mins(x.tel.ms)}</td>
-      <td class="mute">${fmt(x.u.last_seen)}</td><td>${x.flags.length ? '<span class="flag">建議看看過程</span>' : ''}</td>
+      <td class="mute">${fmt(x.u.last_seen)}</td><td>${x.flags.length ? '<span class="flag warn">疑似作弊</span>' : ''}</td>
       <td><button class="btn sm">查看</button></td></tr>`; }).join('') || `<tr><td colspan="8" class="mute">${all.length ? '找不到符合的學生。' : IS_ADMIN ? '這個班級還沒有學生，可以到「管理」匯入名單。' : '您的班級還沒有學生，請聯絡系統管理員。'}</td></tr>`;
 }
 
@@ -94,7 +90,7 @@ function renderDash() {
   const pct = v => n ? Math.round(v / n * 100) + '%' : '–';
   const act7 = all.filter(x => x.u.last_seen > t - 7 * D).length, started = all.filter(x => !x.u.must_change).length;
   const avgMin = n ? Math.round(all.reduce((a, x) => a + mins(x.tel.ms), 0) / n) : 0;
-  $('kpi').innerHTML = [['學生', n, ''], ['已經登入開始', started, pct(started)], ['機甲完成可以比賽', ready.length, pct(ready.length)], ['最近 7 天有上線', act7, pct(act7)], ['平均寫程式', avgMin + ' 分', '每人'], ['建議看看過程', all.filter(x => x.flags.length).length, '']]
+  $('kpi').innerHTML = [['學生', n, ''], ['已經登入開始', started, pct(started)], ['機甲完成可以比賽', ready.length, pct(ready.length)], ['最近 7 天有上線', act7, pct(act7)], ['平均寫程式', avgMin + ' 分', '每人'], ['疑似作弊', all.filter(x => x.flags.length).length, '']]
     .map(([k, v, sub]) => `<div><span class="mute">${k}</span><b>${v}</b><span class="mute" style="font-size:12.5px">${sub}</span></div>`).join('');
   if (!n) { $('dash').innerHTML = ''; return; }
   // 進度分布
@@ -116,7 +112,7 @@ function renderDash() {
   // 需要關心
   const list = (title, xs, why) => xs.length ? `<h4>${title}（${xs.length}）</h4><div>${xs.slice(0, 12).map(x => `<a data-d="${x.u.id}" title="${esc(why(x))}">${esc(x.u.name)}</a>`).join('')}${xs.length > 12 ? `<span class="mute">還有 ${xs.length - 12} 位</span>` : ''}</div>` : '';
   const never = all.filter(x => x.u.must_change), idle = all.filter(x => !x.u.must_change && !(x.u.last_seen > t - 7 * D)), behind = all.filter(x => !x.u.must_change && nmod(x) < 3), flag = all.filter(x => x.flags.length);
-  const careBody = list('還沒登入過', never, () => '帳號還沒啟用') + list('超過 7 天沒上線', idle, x => '最近上線 ' + fmt(x.u.last_seen)) + list('進度比較慢（裝不到 3 個模組）', behind, x => nmod(x) + '/6') + list('建議看看過程', flag, x => x.flags.map(f => f[0]).join('、'));
+  const careBody = list('還沒登入過', never, () => '帳號還沒啟用') + list('超過 7 天沒上線', idle, x => '最近上線 ' + fmt(x.u.last_seen)) + list('進度比較慢（裝不到 3 個模組）', behind, x => nmod(x) + '/6') + list('疑似作弊', flag, x => x.flags.map(f => f[0]).join('、'));
   const care = `<div class="card care"><h2>需要關心的同學</h2>${careBody || '<p class="mute">目前沒有。</p>'}<p class="mute" style="font-size:12.5px;margin:10px 0 0">點名字可以看他的過程。</p></div>`;
   const top = ready.slice().sort((a, b) => b.lo.rating - a.lo.rating).slice(0, 5);
   const top5 = `<div class="card"><h2>PVP 積分前 5 名</h2>${top.length ? `<ol class="top5">${top.map(x => `<li><a data-d="${x.u.id}" style="color:var(--ink);cursor:pointer">${esc(x.u.name)}</a><span>${Math.round(x.lo.rating)} 分・${x.lo.wins}/${x.lo.games} 勝</span></li>`).join('')}</ol>` : '<p class="mute">還沒有人完成機甲。</p>'}</div>`;
@@ -153,15 +149,17 @@ async function verifyAll(say) { // 用學生的原始碼在這台電腦重新跑
 }
 
 /* ---------- 個別歷程 ---------- */
-const AUD = { login: '登入', login_fail: '有人多次輸入錯誤密碼', flood: '短時間大量送出請求', not_page: '不是從網站頁面送出', fast_test: '測試次數異常密集', judge_fail: '程式算不完', rank_diff: '回報的評等和伺服器測試不同', tel_over: '回報的寫程式時間或字數超過實際', loadout_diff: '回報的機甲評等不符', bad_tactic: '戰術晶片沒通過檢查', old_finish: '嘗試自行回報 PVP 勝負', pvp_fast: '冷卻時間內重複配對', day_limit: '達到每日天梯上限', bot_rhythm: '配對間隔固定，疑似自動程式', battle_fail: '對戰算不完', pvp_forged: 'PVP 勝負與重算結果不符（已更正）' };
+const AUD = { login: '登入', login_fail: '有人多次輸入錯誤密碼', flood: '短時間大量送出請求', not_page: '用網頁以外的程式送出資料', fast_test: '短時間內測試很多次', judge_fail: '程式算不完', rank_diff: '回報的評等和伺服器測試不同', tel_over: '回報的寫程式時間或字數超過實際', loadout_diff: '回報的機甲評等不符', bad_tactic: '戰術晶片沒通過檢查', old_finish: '嘗試自行回報 PVP 勝負', pvp_fast: '冷卻時間內重複配對', day_limit: '達到每日天梯上限', bot_rhythm: '配對間隔固定，疑似自動程式', battle_fail: '對戰算不完', pvp_forged: 'PVP 勝負與重算結果不符（已更正）' };
 const flat = v => v === null ? '沒通過' : Array.isArray(v) ? v.join(' 比 ') : typeof v === 'object' ? Object.entries(v).map(([k, y]) => (SN[k] || k) + ' ' + flat(y)).join('、') : String(v);
 const infoTxt = t => { try { const o = JSON.parse(t); return o && typeof o === 'object' ? Object.entries(o).filter(([, v]) => v !== '').map(([k, v]) => (k === 'slot' ? '模組' : k) + '：' + (k === 'slot' ? SN[v] || v : flat(v))).join('；') : String(t || ''); } catch (e) { return String(t || ''); } };
 function audHtml(d, id) {
-  const a = d.audit || [], bad = a.filter(x => x.level >= 1), log = a.filter(x => x.kind === 'login' || x.kind === 'login_fail'), open = bad.filter(x => x.level >= 2 && !x.ok);
+  const a = d.audit || [], isBad = x => x.level >= 3 || x.kind === 'not_page' && x.n >= 5, bad = a.filter(isBad), log = a.filter(x => x.kind === 'login' || x.kind === 'login_fail'), etc = a.filter(x => !isBad(x) && !log.includes(x)), open = bad.filter(x => !x.ok);
   const br = ua => /Edg/.test(ua) ? 'Edge' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Firefox/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : ua ? ua.slice(0, 24) : '不明';
-  const row = x => `<tr><td>${fmt(x.last_at)}</td><td>${x.level >= 3 ? '<span class="flag warn">疑似作弊</span>' : x.level === 2 ? '<span class="flag warn">異常</span>' : '<span class="mute">注意</span>'}</td><td>${esc(AUD[x.kind] || x.kind)}${x.n > 1 ? ` <span class="mute">${x.n} 次</span>` : ''}</td><td class="mute" style="max-width:380px;overflow-wrap:anywhere">${esc(infoTxt(x.info))}</td><td class="mute">${esc(x.ip || '')}<br>${esc(br(x.ua || ''))}</td><td>${x.ok ? '已處理' : ''}</td></tr>`;
-  return `<div class="card"><div class="row"><h2 style="margin:0">系統異常紀錄</h2><span class="sp"></span>${open.length ? `<button class="btn sm ghost" data-aok="${id}" data-upto="${Math.max(...a.map(x => x.id))}">標示為已處理</button>` : ''}</div>
-    ${bad.length ? `<table><tr><th>時間</th><th>程度</th><th>事件</th><th>內容</th><th>來源</th><th></th></tr>${bad.map(row).join('')}</table>` : '<p class="mute">沒有異常。</p>'}
+  const row = x => `<tr><td>${fmt(x.last_at)}</td><td>${esc(AUD[x.kind] || x.kind)}${x.n > 1 ? ` <span class="mute">${x.n} 次</span>` : ''}</td><td class="mute" style="max-width:380px;overflow-wrap:anywhere">${esc(infoTxt(x.info))}</td><td class="mute">${esc(x.ip || '')}<br>${esc(br(x.ua || ''))}</td><td>${x.ok ? '已處理' : ''}</td></tr>`;
+  const tb = r => `<table><tr><th>時間</th><th>事件</th><th>內容</th><th>來源</th><th></th></tr>${r.map(row).join('')}</table>`;
+  return `<div class="card"><div class="row"><h2 style="margin:0">疑似作弊紀錄</h2><span class="sp"></span>${open.length ? `<button class="btn sm ghost" data-aok="${id}" data-upto="${Math.max(...a.map(x => x.id))}">標示為已處理</button>` : ''}</div>
+    ${bad.length ? `${tb(bad)}` : '<p class="mute">沒有。</p>'}
+    ${etc.length ? `<details class="fold" style="margin-top:8px"><summary>其他系統紀錄（${etc.length}，多半是正常操作）</summary>${tb(etc)}</details>` : ''}
     <details class="fold" style="margin-top:8px"><summary>登入紀錄（${log.length}）</summary><table><tr><th>時間</th><th>次數</th><th>來源</th><th>瀏覽器</th></tr>${log.map(x => `<tr><td>${fmt(x.last_at)}${x.kind === 'login_fail' ? ' <span class="mute">密碼錯誤多次</span>' : ''}</td><td>${x.n}</td><td class="mono">${esc(x.ip || '')}</td><td>${esc(br(x.ua || ''))}</td></tr>`).join('')}</table></details></div>`;
 }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-aok]'); if (!b) return; b.disabled = true; try { await api('t/audit/ok', { id: +b.dataset.aok, upto: +b.dataset.upto }); await loadStudents(); openDetail(+b.dataset.aok); } catch (er) { alert(er.message); } });
@@ -497,7 +495,7 @@ async function calcGrades() {
   $('gtbl').innerHTML = `<tr><th>學號</th><th>姓名</th><th class="num">總分</th><th class="num">淘汰賽名次</th><th>加減分</th><th>原因</th>${Object.keys(W0).map(k => `<th class="num" title="配分：${Wn}">${WN[k]}</th>`).join('')}<th>提醒</th></tr>` +
     GRADES.map(g => `<tr><td class="mono">${esc(g.x.u.login)}</td><td>${esc(g.x.u.name)}</td><td class="num tot">${g.total.toFixed(1)}</td><td class="num">${g.pl || '–'}</td>
       <td><input type="number" step="1" value="${g.adj || ''}" data-adj="${g.x.u.id}" style="width:64px" placeholder="0"></td><td><input value="${esc(g.note)}" data-note="${g.x.u.id}" style="width:150px" placeholder="例如 課堂表現"></td>
-      ${Object.keys(W0).map(k => `<td class="num sub">${Math.round(g.parts[k])}</td>`).join('')}<td>${g.x.flags.length ? '<span class="flag">建議看看過程</span>' : ''}</td></tr>`).join('');
+      ${Object.keys(W0).map(k => `<td class="num sub">${Math.round(g.parts[k])}</td>`).join('')}<td>${g.x.flags.length ? '<span class="flag warn">疑似作弊</span>' : ''}</td></tr>`).join('');
 }
 $('gEv').onchange = calcGrades;
 $('gtbl').onchange = async e => {

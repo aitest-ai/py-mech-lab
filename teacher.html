@@ -88,7 +88,7 @@ body:not(.admin) .adm{display:none!important}
     <div class="dash" id="dash"></div>
     <div class="card" style="overflow:auto"><div class="row" style="margin-bottom:10px"><input id="q" placeholder="找學生：輸入姓名或學號" style="width:260px"><select id="grp"><option value="">全部組別</option><option>數學組</option><option>資訊組</option></select><span class="sp"></span><button class="btn ghost sm" id="reload">重新整理</button></div>
       <table id="stbl"></table>
-      <p class="mute" style="font-size:13px">點學生那一列可以看他寫程式的過程。<span class="flag">建議看看過程</span>表示貼上的字比自己打的多，或幾乎沒有打字；只是提醒，不能證明使用 AI。</p></div>
+      <p class="mute" style="font-size:13px">點學生那一列可以看他寫程式的過程。<span class="flag warn">疑似作弊</span>只標示無法用正常操作解釋的情況，例如用程式回報勝負。</p></div>
   </section>
 
   <section class="tab" id="t-events">
@@ -121,6 +121,6 @@ body:not(.admin) .adm{display:none!important}
   </section>
 </main>
 <div id="drawer" hidden><div class="dbox"><div class="row" style="margin-bottom:8px"><span class="sp"></span><button class="btn ghost" id="dClose">關閉</button></div><div id="detail"></div></div></div>
-<script type="module" src="teacher.js?v=1225b" onerror="if(!/[?&]r=1/.test(location.search))setTimeout(function(){location.search='?r=1'},1500)"></script>
+<script type="module" src="teacher.js?v=1225c" onerror="if(!/[?&]r=1/.test(location.search))setTimeout(function(){location.search='?r=1'},1500)"></script>
 </body>
 </html>
